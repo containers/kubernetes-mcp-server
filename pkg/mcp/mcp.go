@@ -29,14 +29,17 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/version"
 )
 
+const defaultTargetCompatibilityTimeout = 5 * time.Second
+
 type Configuration struct {
 	*config.Config
 	// SDKLogger is the slog.Logger handed to the underlying MCP SDK for its
 	// server-activity logs. When nil (e.g. in tests) it falls back to a
 	// klog-backed logger.
-	SDKLogger  *slog.Logger
-	listOutput output.Output
-	toolsets   []api.Toolset
+	SDKLogger                 *slog.Logger
+	listOutput                output.Output
+	toolsets                  []api.Toolset
+	targetCompatibilityBudget time.Duration
 }
 
 func (c *Configuration) Toolsets() []api.Toolset {
@@ -66,7 +69,7 @@ func (c *Configuration) warmCaches() {
 	c.Toolsets()
 }
 
-func (c *Configuration) isToolApplicable(ctx context.Context) ToolFilter {
+func (c *Configuration) isToolStaticApplicable() ToolFilter {
 	return func(tool api.ServerTool) bool {
 		if c.ReadOnly.Get() && !ptr.Deref(tool.Tool.Annotations.ReadOnlyHint, false) {
 			return false
@@ -82,11 +85,28 @@ func (c *Configuration) isToolApplicable(ctx context.Context) ToolFilter {
 		if c.DisabledTools.Get() != nil && slices.Contains(c.DisabledTools.Get(), tool.Tool.Name) {
 			return false
 		}
+		return true
+	}
+}
+
+func (c *Configuration) isToolApplicable(ctx context.Context) ToolFilter {
+	static := c.isToolStaticApplicable()
+	return func(tool api.ServerTool) bool {
+		if !static(tool) {
+			return false
+		}
 		if c.EnableTargetCompatibilityToolFilters.Get() && !targetCompatible(ctx, tool.TargetCompatibilityFilters) {
 			return false
 		}
 		return true
 	}
+}
+
+func (c *Configuration) compatibilityTimeout() time.Duration {
+	if c.targetCompatibilityBudget > 0 {
+		return c.targetCompatibilityBudget
+	}
+	return defaultTargetCompatibilityTimeout
 }
 
 // targetCompatible reports whether every filter accepts the tool.
@@ -459,8 +479,8 @@ func commitItems[M, H any](
 
 // collectApplicableTools returns tools after applying filtering and mutation
 func (s *Server) collectApplicableTools(ctx context.Context, cfg *Configuration) []api.ServerTool {
-	filter := CompositeFilter(
-		cfg.isToolApplicable(ctx),
+	staticFilter := CompositeFilter(
+		cfg.isToolStaticApplicable(),
 		ShouldIncludeTargetListTool(s.p.GetTargetParameterName(), s.p.IsMultiTarget()),
 		ShouldIncludeConfigurationViewTool(s.httpTransport, slices.Concat(cfg.EnabledTools.Get(), cfg.OptInTools.Get())),
 	)
@@ -470,17 +490,49 @@ func (s *Server) collectApplicableTools(ctx context.Context, cfg *Configuration)
 		WithToolOverrides(cfg.ToolOverrides.Get()),
 	)
 
-	tools := make([]api.ServerTool, 0)
+	candidates := make([]api.ServerTool, 0)
 	toolsetContext := s.toolsetContext(cfg)
 	for _, toolset := range cfg.Toolsets() {
 		for _, tool := range toolset.GetTools(ctx, toolsetContext) {
 			tool = mutator(tool)
-			if filter(tool) {
+			if staticFilter(tool) {
 				if cfg.AppsEnabled.Get() && tool.App != nil {
 					tool.Tool.Meta = withAppResourceURI(tool.Tool.Meta, tool.App.URI)
 				}
-				tools = append(tools, tool)
+				candidates = append(candidates, tool)
 			}
+		}
+	}
+
+	if !cfg.EnableTargetCompatibilityToolFilters.Get() {
+		return candidates
+	}
+
+	// Evaluate target-compatibility filters concurrently under one shared startup
+	// budget so a stalled context cannot multiply per-request discovery timeouts
+	// across tools and block initialization.
+	compatCtx, cancel := context.WithTimeout(ctx, cfg.compatibilityTimeout())
+	defer cancel()
+
+	keep := make([]bool, len(candidates))
+	var wg sync.WaitGroup
+	for i, tool := range candidates {
+		if len(tool.TargetCompatibilityFilters) == 0 {
+			keep[i] = true
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			keep[i] = targetCompatible(compatCtx, tool.TargetCompatibilityFilters)
+		}()
+	}
+	wg.Wait()
+
+	tools := make([]api.ServerTool, 0, len(candidates))
+	for i, tool := range candidates {
+		if keep[i] {
+			tools = append(tools, tool)
 		}
 	}
 	return tools
