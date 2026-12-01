@@ -16,7 +16,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/korrel8r/korrel8r/pkg/api v0.13.8
 	github.com/korrel8r/korrel8r/pkg/mcp v0.13.8
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/os-observability/redhat-opentelemetry-collector/configschemas v0.0.0-20260712195227-4e7d75e0d2ec
 	github.com/pavolloffay/opentelemetry-mcp-server/modules/schemagen v0.0.0-20260710124846-8bb49fd6ccc7
 	github.com/prometheus/alertmanager v0.35.0
