@@ -121,7 +121,7 @@ func (s *McpPromptsSuite) TestGetPromptMissingRequiredArgument() {
 	s.Run("missing required argument returns error", func() {
 		s.Error(err, "expected error for missing required argument")
 		s.Nil(result)
-		s.Contains(err.Error(), "required argument 'required_arg' is missing")
+		s.Contains(err.Error(), "missing required argument \"required_arg\"")
 	})
 }
 
@@ -173,7 +173,7 @@ func (s *McpPromptsSuite) TestGetPromptOptionalArgument() {
 		result, err := s.GetPrompt("check-pod-logs", map[string]string{"namespace": "my-ns"})
 		s.Error(err, "expected error for missing required argument")
 		s.Nil(result)
-		s.Contains(err.Error(), "required argument 'name' is missing")
+		s.Contains(err.Error(), "missing required argument \"name\"")
 	})
 
 	s.Run("unknown extra arguments are ignored", func() {
