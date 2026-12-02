@@ -2907,8 +2907,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "1965",
-              "uid": "75688b38-6f0e-4a55-8217-a9f7fd9d7ccb"
+              "resourceVersion": "1951",
+              "uid": "62473be2-371c-4693-b0d3-41ee6292c99c"
             }
           },
           {
@@ -3151,8 +3151,8 @@
             "outputs": {
               "name": "helm-install-test",
               "namespace": "",
-              "resourceVersion": "2030",
-              "uid": "9d67c46c-f83c-4b82-8a41-2bfa3119a056"
+              "resourceVersion": "2015",
+              "uid": "610a6a40-c186-48e6-a9cd-11f2b0d7d90d"
             }
           }
         ],
@@ -3242,14 +3242,14 @@
             "outputs": {
               "name": "helm-list-test",
               "namespace": "",
-              "resourceVersion": "2042",
-              "uid": "c26ca936-aa7a-4510-accc-7a4d509fbf7c"
+              "resourceVersion": "2027",
+              "uid": "ab484519-7480-4ea3-88a2-33a6643699d8"
             }
           },
           {
             "type": "kubernetes.helmInstall",
             "success": true,
-            "message": "Helm chart installed successfully\nPulled: ghcr.io/cloudpirates-io/helm-charts/nginx:0.16.18\nDigest: sha256:539b917886a7f9d0c1730819ce65f0de3b782c09608b5fb3f0a25b565d366238\nNAME: test-nginx\nLAST DEPLOYED: Mon Nov 23 21:11:06 2026\nNAMESPACE: helm-list-test\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None\n"
+            "message": "Helm chart installed successfully\nPulled: ghcr.io/cloudpirates-io/helm-charts/nginx:0.16.20\nDigest: sha256:12a294b30dfcac8c3e6b01231c2b06c474e7c095a05d99ddcb4a0eaaa4341284\nNAME: test-nginx\nLAST DEPLOYED: Mon Nov 30 22:21:48 2026\nNAMESPACE: helm-list-test\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None\n"
           }
         ],
         "Success": true,
@@ -3338,14 +3338,14 @@
             "outputs": {
               "name": "helm-uninstall-test",
               "namespace": "",
-              "resourceVersion": "2078",
-              "uid": "49ae2053-812b-4c13-88c2-30f317e47ea5"
+              "resourceVersion": "2063",
+              "uid": "24afc16d-c533-4f2d-8dc1-89c25b8521e8"
             }
           },
           {
             "type": "kubernetes.helmInstall",
             "success": true,
-            "message": "Helm chart installed successfully\nPulled: ghcr.io/cloudpirates-io/helm-charts/nginx:0.16.18\nDigest: sha256:539b917886a7f9d0c1730819ce65f0de3b782c09608b5fb3f0a25b565d366238\nNAME: cleanup-test\nLAST DEPLOYED: Mon Nov 23 21:11:07 2026\nNAMESPACE: helm-uninstall-test\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None\n"
+            "message": "Helm chart installed successfully\nPulled: ghcr.io/cloudpirates-io/helm-charts/nginx:0.16.20\nDigest: sha256:12a294b30dfcac8c3e6b01231c2b06c474e7c095a05d99ddcb4a0eaaa4341284\nNAME: cleanup-test\nLAST DEPLOYED: Mon Nov 30 22:21:49 2026\nNAMESPACE: helm-uninstall-test\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None\n"
           }
         ],
         "Success": true,

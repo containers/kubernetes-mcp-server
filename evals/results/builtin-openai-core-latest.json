@@ -1225,7 +1225,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
+            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
           }
         ],
         "Success": true,
@@ -2822,8 +2822,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "1926",
-              "uid": "c883f334-0d9d-4a7c-adfe-efaa8e703c5a"
+              "resourceVersion": "1929",
+              "uid": "ba7ba403-eccf-47dc-96ef-bc46b35e84f1"
             }
           },
           {

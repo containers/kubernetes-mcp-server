@@ -1722,7 +1722,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
+            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
           }
         ],
         "Success": true,
@@ -3319,8 +3319,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "3293",
-              "uid": "48fe418d-3997-45bf-bd55-ab44d9d5f647"
+              "resourceVersion": "3114",
+              "uid": "e576cc75-c850-4dc7-99db-fb476fd8229b"
             }
           },
           {
@@ -3876,8 +3876,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3512",
-              "uid": "3a2a79ac-8b7b-4966-bc8e-12d676a40894"
+              "resourceVersion": "3332",
+              "uid": "84e1c738-06fd-4914-a627-ea150667c22f"
             }
           },
           {
@@ -3887,8 +3887,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3513",
-              "uid": "c819ba78-2edf-45f3-b296-aaedbb30e47f"
+              "resourceVersion": "3333",
+              "uid": "254517ff-861a-41d0-8335-784307cc6b5e"
             }
           }
         ],
@@ -4058,8 +4058,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3520",
-              "uid": "64ae2bf7-9a35-4931-a737-d286531e564c"
+              "resourceVersion": "3342",
+              "uid": "896e31e6-222c-4f6f-9508-ba33c515a452"
             }
           }
         ],
@@ -4806,8 +4806,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4271",
-              "uid": "bfa27f3a-947e-479a-b6a3-00c898dce6e5"
+              "resourceVersion": "4072",
+              "uid": "60318e0a-2ad9-40df-8329-d93c6128381e"
             }
           },
           {
@@ -4817,8 +4817,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4272",
-              "uid": "1ae90896-81e7-4d91-8bb4-90d31dfc13ec"
+              "resourceVersion": "4073",
+              "uid": "fc5fd95c-56a9-4028-b18b-8fe2707070b7"
             }
           },
           {
@@ -5188,8 +5188,8 @@
             "outputs": {
               "name": "productpage-fault",
               "namespace": "bookinfo",
-              "resourceVersion": "4460",
-              "uid": "bd9342a1-1da7-43c2-ac18-c216f2ce3d55"
+              "resourceVersion": "4257",
+              "uid": "2c043cd0-ca19-42e9-a487-522b036f7316"
             }
           },
           {
@@ -5282,8 +5282,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4615",
-              "uid": "6d0f03d3-7df5-41d0-926e-b30c2d997216"
+              "resourceVersion": "4411",
+              "uid": "06a1c449-c4d8-4ab6-976f-a4e900c9711a"
             }
           },
           {
@@ -5293,8 +5293,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4616",
-              "uid": "6c2c7095-65f4-46ba-a8ac-3eaf08a78924"
+              "resourceVersion": "4412",
+              "uid": "4b8533b9-db09-4c00-ab79-35c7c25b8c0a"
             }
           },
           {
