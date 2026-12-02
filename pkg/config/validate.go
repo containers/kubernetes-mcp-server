@@ -47,6 +47,9 @@ func (c *Config) Validate(ctx context.Context) error {
 	if c.MetricsPort.Get() != "" && c.MetricsPort.Get() == c.Port.Get() {
 		add(fmt.Errorf("metrics_port must be different from port"))
 	}
+	if c.MetricsBindAddress.Get() != "" && c.MetricsPort.Get() == "" {
+		add(fmt.Errorf("metrics_bind_address requires metrics_port to be set"))
+	}
 	if c.ClusterProviderStrategy.Get() != "" && len(c.providerStrategies) > 0 {
 		if !slices.Contains(c.providerStrategies, c.ClusterProviderStrategy.Get()) {
 			add(fmt.Errorf("invalid cluster_provider_strategy: %s, valid values are: %s", c.ClusterProviderStrategy.Get(), strings.Join(c.providerStrategies, ", ")))
