@@ -2,11 +2,13 @@ package mcp
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
+	internalk8s "github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/stretchr/testify/suite"
 	"k8s.io/utils/ptr"
 )
@@ -149,6 +151,87 @@ func (s *ToolFilterSuite) TestTargetCompatible() {
 			s.Fail("sibling filter was not canceled")
 		}
 	})
+}
+
+type stubToolset struct {
+	name  string
+	tools []api.ServerTool
+}
+
+func (t *stubToolset) GetName() string        { return t.name }
+func (t *stubToolset) GetDescription() string { return t.name }
+func (t *stubToolset) GetTools(context.Context, api.ToolsetContext) []api.ServerTool {
+	return t.tools
+}
+func (t *stubToolset) GetPrompts(context.Context, api.ToolsetContext) []api.ServerPrompt {
+	return nil
+}
+func (t *stubToolset) GetResources(context.Context, api.ToolsetContext) []api.ServerResource {
+	return nil
+}
+func (t *stubToolset) GetResourceTemplates(context.Context, api.ToolsetContext) []api.ServerResourceTemplate {
+	return nil
+}
+
+type stubTargetProvider struct {
+	internalk8s.Provider
+}
+
+func (stubTargetProvider) IsMultiTarget() bool                          { return false }
+func (stubTargetProvider) GetTargets(context.Context) ([]string, error) { return []string{""}, nil }
+func (stubTargetProvider) GetDefaultTarget() string                     { return "" }
+func (stubTargetProvider) GetTargetParameterName() string               { return "" }
+
+func (s *ToolFilterSuite) TestCollectApplicableToolsCompatibilityBudget() {
+	cfg := Configuration{
+		Config:                    config.New(),
+		targetCompatibilityBudget: 80 * time.Millisecond,
+	}
+	cfg.ReadOnly.SetForTest(false)
+	cfg.DisableDestructive.SetForTest(false)
+	cfg.EnableTargetCompatibilityToolFilters.SetForTest(true)
+
+	var active atomic.Int32
+	var maxConcurrent atomic.Int32
+	stalledFilter := func(ctx context.Context) bool {
+		cur := active.Add(1)
+		for {
+			prev := maxConcurrent.Load()
+			if cur <= prev || maxConcurrent.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		defer active.Add(-1)
+		<-ctx.Done()
+		// Mirror api.AnyTargetHasGVK fail-open semantics on deadline exceeded.
+		return ctx.Err() != nil
+	}
+
+	cfg.toolsets = []api.Toolset{
+		&stubToolset{
+			name: "stub",
+			tools: []api.ServerTool{
+				{Tool: api.Tool{Name: "plain"}},
+				{Tool: api.Tool{Name: "blocked_a"}, TargetCompatibilityFilters: []api.TargetCompatibilityFilter{stalledFilter}},
+				{Tool: api.Tool{Name: "blocked_b"}, TargetCompatibilityFilters: []api.TargetCompatibilityFilter{stalledFilter}},
+				{Tool: api.Tool{Name: "filtered_out"}, TargetCompatibilityFilters: []api.TargetCompatibilityFilter{func(context.Context) bool { return false }}},
+				{Tool: api.Tool{Name: "blocked_c"}, TargetCompatibilityFilters: []api.TargetCompatibilityFilter{stalledFilter}},
+			},
+		},
+	}
+
+	srv := &Server{p: stubTargetProvider{}}
+	start := time.Now()
+	got := srv.collectApplicableTools(s.T().Context(), &cfg)
+	elapsed := time.Since(start)
+
+	names := make([]string, len(got))
+	for i, tool := range got {
+		names[i] = tool.Tool.Name
+	}
+	s.Equal([]string{"plain", "blocked_a", "blocked_b", "blocked_c"}, names)
+	s.Equal(int32(3), maxConcurrent.Load(), "expected compatibility filters to run concurrently")
+	s.Less(elapsed, 2*time.Second, "expected compatibility checks to share one bounded startup budget")
 }
 
 func TestToolFilter(t *testing.T) {
