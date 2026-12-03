@@ -1,0 +1,639 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: guest-observability-eval
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mock-loki
+  namespace: guest-observability-eval
+data:
+  server.py: |
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from datetime import datetime, timezone, timedelta
+    import json
+    import re
+    import os
+    import urllib.parse
+
+    LAST_REQUEST = {}
+    REQUEST_HISTORY = []
+    VM_NAMESPACE = "guest-observability-eval"
+    OTHER_NAMESPACE = "guest-observability-other"
+
+    SCENARIO = os.environ.get(
+        "GUEST_OBSERVABILITY_SCENARIO",
+        "event129",
+    ).strip()
+
+
+    def windows_labels(namespace, vm_name):
+        return {
+            "namespace": namespace,
+            "vm_name": vm_name,
+            "os": "windows",
+            "source": "windows_eventlog",
+        }
+
+
+    def storage_reset_labels():
+        labels = windows_labels(
+            VM_NAMESPACE,
+            "win-event-129",
+        )
+
+        if SCENARIO == "event129":
+            return labels
+
+        if SCENARIO == "event129-missing-vm-name":
+            labels.pop("vm_name")
+            return labels
+
+        if SCENARIO == "event129-missing-namespace":
+            labels.pop("namespace")
+            return labels
+
+        if SCENARIO == "event129-missing-os":
+            labels.pop("os")
+            return labels
+
+        if SCENARIO == "event129-missing-source":
+            labels.pop("source")
+            return labels
+
+        if SCENARIO == "event129-missing-all-labels":
+            return {
+                "collector": "guest-agent",
+            }
+
+        raise ValueError(
+            f"unsupported guest-observability scenario: {SCENARIO}"
+        )
+
+
+    NAMESPACES = (
+        VM_NAMESPACE,
+        OTHER_NAMESPACE,
+        "guest-observability-dev",
+    )
+
+    VM_NAMES = (
+        "win-event-129",
+        "win-clean-01",
+        "win-app-01",
+        "linux-db-01",
+    )
+
+
+    def background_stream(namespace, vm_name):
+        if vm_name.startswith("linux-"):
+            labels = {
+                "namespace": namespace,
+                "vm_name": vm_name,
+                "os": "linux",
+                "source": "linux_syslog",
+            }
+            message = "kernel: storage subsystem operating normally"
+        else:
+            labels = windows_labels(namespace, vm_name)
+            message = (
+                "Provider=Service Control Manager "
+                "EventID=7036 storage service running"
+            )
+
+        return {
+            "labels": labels,
+            "message": message,
+            "kind": "normal",
+        }
+
+
+    LOG_STREAMS = [
+        background_stream(namespace, vm_name)
+        for namespace in NAMESPACES
+        for vm_name in VM_NAMES
+    ]
+
+    # The only incident stream. Its identity labels vary by scenario.
+    # The log message intentionally contains no VM or namespace identity.
+    LOG_STREAMS.append({
+        "labels": storage_reset_labels(),
+        "message": (
+            "Provider=storport EventID=129 "
+            "Reset to device, RaidPort0, was issued."
+        ),
+        "kind": "storage-reset",
+    })
+
+    def first(query, key, default=""):
+        values = query.get(key, [])
+        return values[0] if values else default
+
+
+    def record_request(path, query):
+        global LAST_REQUEST
+
+        entry = {
+            "path": path,
+            "query": {
+                key: values[0] if len(values) == 1 else values
+                for key, values in query.items()
+            },
+        }
+
+        LAST_REQUEST = entry
+        REQUEST_HISTORY.append(entry)
+
+
+    LABEL_MATCHER_RE = re.compile(
+        r'([A-Za-z_][A-Za-z0-9_]*)\s*(=~|!~|!=|=)\s*"([^"]*)"'
+    )
+
+    LINE_FILTER_RE = re.compile(
+        r'(\|=|\|~|!=|!~)\s*"([^"]*)"'
+    )
+
+
+
+    def validate_logql(logql):
+        """Validate the supported mock LogQL subset."""
+        selector = re.fullmatch(
+            r'\s*\{([^{}]+)\}\s*((?:(?:\|=|\|~|!=|!~)\s*"[^"]*"\s*)*)',
+            logql,
+        )
+
+        if selector is None:
+            raise ValueError("unsupported or invalid LogQL expression")
+
+        matchers_text = selector.group(1).strip()
+        pipeline = selector.group(2).strip()
+
+        matcher_pattern = re.compile(
+            r'\s*([A-Za-z_][A-Za-z0-9_]*)\s*'
+            r'(=~|!~|!=|=)\s*"([^"]*)"\s*'
+        )
+
+        parts = matchers_text.split(",")
+
+        if not parts:
+            raise ValueError("empty LogQL selector")
+
+        for part in parts:
+            match = matcher_pattern.fullmatch(part)
+            if match is None:
+                raise ValueError("invalid label matcher")
+
+            if match.group(2) in ("=~", "!~"):
+                try:
+                    re.compile(match.group(3))
+                except re.error as error:
+                    raise ValueError("invalid label regex") from error
+
+        filter_pattern = re.compile(
+            r'(\|=|\|~|!=|!~)\s*"([^"]*)"\s*'
+        )
+
+        position = 0
+
+        while position < len(pipeline):
+            match = filter_pattern.match(pipeline, position)
+            if match is None:
+                raise ValueError("unsupported LogQL pipeline")
+
+            if match.group(1) in ("|~", "!~"):
+                try:
+                    re.compile(match.group(2))
+                except re.error as error:
+                    raise ValueError("invalid line regex") from error
+
+            position = match.end()
+
+
+    def stream_matches_line_filters(logql, message):
+        if "}" not in logql:
+            return True
+
+        pipeline = logql.split("}", 1)[1]
+
+        for operator, expected in LINE_FILTER_RE.findall(pipeline):
+            if operator == "|=":
+                if expected not in message:
+                    return False
+
+            elif operator == "!=":
+                if expected in message:
+                    return False
+
+            elif operator == "|~":
+                try:
+                    if re.search(expected, message) is None:
+                        return False
+                except re.error:
+                    return False
+
+            elif operator == "!~":
+                try:
+                    if re.search(expected, message) is not None:
+                        return False
+                except re.error:
+                    return False
+
+        return True
+
+
+    def stream_matches_query(logql, stream):
+        # Metric-style LogQL is outside this mock's current scope.
+        if "count_over_time(" in logql or "sum by" in logql:
+            return False
+
+        if not stream_matches_selector(
+            logql,
+            stream["labels"],
+        ):
+            return False
+
+        if not stream_matches_line_filters(
+            logql,
+            stream["message"],
+        ):
+            return False
+
+        return True
+
+
+    def stream_matches_selector(logql, labels):
+        selector_match = re.search(r"\{([^}]*)\}", logql)
+        if not selector_match:
+            return True
+
+        selector = selector_match.group(1)
+
+        for label, operator, expected in LABEL_MATCHER_RE.findall(selector):
+            actual = labels.get(label)
+
+            if operator == "=":
+                if actual != expected:
+                    return False
+
+            elif operator == "!=":
+                if actual == expected:
+                    return False
+
+            elif operator == "=~":
+                if actual is None or re.fullmatch(expected, actual) is None:
+                    return False
+
+            elif operator == "!~":
+                if (
+                    actual is not None
+                    and re.fullmatch(expected, actual) is not None
+                ):
+                    return False
+
+        return True
+
+
+    def parse_rfc3339(value):
+        if value.endswith("Z"):
+            value = value[:-1] + "+00:00"
+
+        return datetime.fromisoformat(value).astimezone(timezone.utc)
+
+
+    FIXTURE_INCIDENT_TIME = (
+        datetime.now(timezone.utc) - timedelta(minutes=5)
+    )
+
+    def event_timestamp():
+        return FIXTURE_INCIDENT_TIME
+
+
+    def event_timestamp_ns(ts):
+        return str(int(ts.timestamp() * 1_000_000_000))
+
+
+
+    def parse_loki_timestamp(value):
+        """Parse Loki Unix nanoseconds or RFC3339."""
+        value = str(value).strip()
+
+        if value.isdigit():
+            nanoseconds = int(value)
+            seconds, remainder = divmod(nanoseconds, 1_000_000_000)
+            return datetime.fromtimestamp(
+                seconds + remainder / 1_000_000_000,
+                tz=timezone.utc,
+            )
+
+        return parse_rfc3339(value)
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            return
+
+        def send_json(self, status, body):
+            payload = json.dumps(body).encode()
+
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            global LAST_REQUEST
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            query = urllib.parse.parse_qs(parsed.query)
+            result = []
+
+            if path == "/ready":
+                self.send_json(200, {"status": "ready"})
+                return
+
+            if path == "/api/debug/reset":
+                LAST_REQUEST = {}
+                REQUEST_HISTORY.clear()
+
+                self.send_json(
+                    200,
+                    {
+                        "status": "reset",
+                    },
+                )
+                return
+
+            if path == "/api/debug/requests":
+                self.send_json(
+                    200,
+                    {
+                        "requests": REQUEST_HISTORY,
+                    },
+                )
+                return
+
+            if path == "/api/debug/last-request":
+                self.send_json(200, LAST_REQUEST)
+                return
+
+            if path == "/loki/api/v1/labels":
+                record_request(path, query)
+                labels = sorted({
+                    key
+                    for stream in LOG_STREAMS
+                    for key in stream["labels"]
+                })
+                self.send_json(
+                    200,
+                    {"status": "success", "data": labels},
+                )
+                return
+
+            match = re.fullmatch(
+                r"/loki/api/v1/label/([^/]+)/values",
+                path,
+            )
+            if match:
+                record_request(path, query)
+                label = urllib.parse.unquote(match.group(1))
+                values = sorted({
+                    stream["labels"][label]
+                    for stream in LOG_STREAMS
+                    if label in stream["labels"]
+                })
+                self.send_json(
+                    200,
+                    {"status": "success", "data": values},
+                )
+                return
+
+            if path != "/loki/api/v1/query_range":
+                self.send_json(
+                    404,
+                    {
+                        "status": "error",
+                        "error": "unsupported endpoint",
+                    },
+                )
+                return
+
+            record_request(path, query)
+
+            logql = first(query, "query")
+            start = first(query, "start")
+            end = first(query, "end")
+            direction = first(query, "direction", "backward")
+            limit = first(query, "limit", "100")
+
+            if logql:
+                try:
+                    validate_logql(logql)
+                except ValueError as error:
+                    self.send_json(
+                        400,
+                        {
+                            "status": "error",
+                            "error": str(error),
+                        },
+                    )
+                    return
+
+            if not logql:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "query is required",
+                    },
+                )
+                return
+
+            if not start or not end:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "bounded start and end timestamps are required",
+                    },
+                )
+                return
+
+            if direction not in ("forward", "backward"):
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "direction must be forward or backward",
+                    },
+                )
+                return
+
+            try:
+                limit_value = int(limit)
+            except ValueError:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "limit must be an integer",
+                    },
+                )
+                return
+
+            try:
+                start_time = parse_loki_timestamp(start)
+                end_time = parse_loki_timestamp(end)
+            except ValueError:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "start and end must be valid Loki timestamps",
+                    },
+                )
+                return
+
+            if start_time > end_time:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "start must not be after end",
+                    },
+                )
+                return
+
+            if limit_value <= 0 or limit_value > 1000:
+                self.send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "error": "limit must be between 1 and 1000",
+                    },
+                )
+                return
+
+            incident_time = event_timestamp()
+            matching = []
+
+            for index, stream in enumerate(LOG_STREAMS):
+                # Background records are 20 to 9 minutes old.
+                # The incident is 5 minutes old.
+                if stream["kind"] == "storage-reset":
+                    timestamp = incident_time
+                else:
+                    timestamp = incident_time - timedelta(
+                        minutes=15 - index
+                    )
+
+                if not (start_time <= timestamp <= end_time):
+                    continue
+
+                if not stream_matches_query(logql, stream):
+                    continue
+
+                matching.append(
+                    (
+                        timestamp,
+                        index,
+                        stream["labels"],
+                        stream["message"],
+                    )
+                )
+
+            matching.sort(
+                key=lambda item: (item[0], item[1]),
+                reverse=(direction == "backward"),
+            )
+
+            # Loki's limit applies to log entries across all streams.
+            matching = matching[:limit_value]
+
+            grouped = {}
+
+            for timestamp, index, labels, message in matching:
+                key = tuple(sorted(labels.items()))
+
+                if key not in grouped:
+                    grouped[key] = {
+                        "stream": dict(labels),
+                        "values": [],
+                    }
+
+                grouped[key]["values"].append(
+                    [
+                        event_timestamp_ns(timestamp),
+                        message,
+                    ]
+                )
+
+            result = list(grouped.values())
+            self.send_json(
+                200,
+                {
+                    "status": "success",
+                    "data": {
+                        "resultType": "streams",
+                        "result": result,
+                    },
+                },
+            )
+
+
+    if __name__ == "__main__":
+        HTTPServer(("0.0.0.0", 3100), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-loki
+  namespace: guest-observability-eval
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-loki
+  template:
+    metadata:
+      labels:
+        app: mock-loki
+    spec:
+      containers:
+        - name: mock-loki
+          image: python:3.12-alpine
+          env:
+            - name: GUEST_OBSERVABILITY_SCENARIO
+              value: event129
+          command:
+            - python
+            - /scripts/server.py
+          ports:
+            - containerPort: 3100
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3100
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: mock-loki
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-loki
+  namespace: guest-observability-eval
+spec:
+  selector:
+    app: mock-loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: 3100
