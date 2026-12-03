@@ -131,7 +131,8 @@ narrow label selectors returned no matching records.
 func initGuestInvestigationPrompts() []api.ServerPrompt {
 	return []api.ServerPrompt{
 		{
-			RBAC: api.RBACNone(),
+			RBAC:         api.RBACNone(),
+			ClusterAware: new(false),
 			Prompt: config.Prompt{
 				Name:        "guest-log-investigation",
 				Title:       "Guest Log Investigation",

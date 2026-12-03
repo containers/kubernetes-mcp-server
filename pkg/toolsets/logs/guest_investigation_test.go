@@ -25,6 +25,10 @@ func TestGuestInvestigationPromptRegistration(t *testing.T) {
 		t.Fatal("prompt handler is nil")
 	}
 
+	if prompt.IsClusterAware() {
+		t.Fatal("guest investigation prompt must not be cluster-aware")
+	}
+
 	if err := prompt.RBAC.Validate(); err != nil {
 		t.Fatalf("invalid prompt RBAC metadata: %v", err)
 	}

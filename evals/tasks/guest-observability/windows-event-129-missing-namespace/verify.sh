@@ -4,5 +4,5 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 python3 \
-  "${SCRIPT_DIR}/../shared/verify-upstream-loki.py" \
+  "${SCRIPT_DIR}/../shared/verify-mock-loki.py" \
   "event129-missing-namespace"

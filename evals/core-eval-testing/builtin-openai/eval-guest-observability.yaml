@@ -20,7 +20,7 @@ config:
       path: agent.yaml
 
   taskSets:
-    - glob: ../../tasks/*/*/*.yaml
+    - glob: ../../tasks/guest-observability/*/*.yaml
       labelSelector:
         suite: guest-observability
       assertions:

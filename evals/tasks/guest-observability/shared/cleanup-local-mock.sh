@@ -15,6 +15,19 @@ PID="$(cat "${PID_FILE}")"
 
 if kill -0 "${PID}" 2>/dev/null; then
   kill "${PID}"
+
+  for attempt in {1..30}; do
+    if ! kill -0 "${PID}" 2>/dev/null; then
+      break
+    fi
+    sleep 0.2
+  done
+
+  if kill -0 "${PID}" 2>/dev/null; then
+    echo "ERROR: Mock Loki PID ${PID} did not stop" >&2
+    exit 1
+  fi
+
   echo "Stopped Mock Loki PID ${PID}"
 fi
 
