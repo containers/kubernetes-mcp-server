@@ -81,3 +81,12 @@ Usage: {{ include "kubernetes-mcp-server.fullname.suffixed" (dict "root" $ "suff
 {{- $suffix := .suffix -}}
 {{- printf "%s-%s" $fullname $suffix | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
+
+{{/*
+The separate metrics server port (config.metrics_port, rendered through tpl), or an empty string when it is not set.
+*/}}
+{{- define "kubernetes-mcp-server.metricsPort" -}}
+{{- with .Values.config.metrics_port -}}
+{{- tpl (toString .) $ -}}
+{{- end -}}
+{{- end -}}

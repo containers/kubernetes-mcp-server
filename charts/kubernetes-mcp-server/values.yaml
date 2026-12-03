@@ -130,6 +130,12 @@ service:
   # nodePort:
   # -- Annotations to add to the service
   annotations: {}
+  # -- Additional Service ports, e.g. a sidecar's metrics port. `config.metrics_port` adds a `metrics` port by itself.
+  extraPorts: []
+  # - name: proxy-metrics
+  #   port: 9901
+  #   targetPort: proxy-metrics
+  #   protocol: TCP
 
 # -- This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
 ingress:
@@ -273,6 +279,10 @@ metrics:
     relabelings: []
     # -- Metric relabeling rules
     metricRelabelings: []
+    # -- Additional ServiceMonitor endpoints, e.g. for a sidecar port listed in `service.extraPorts`
+    extraEndpoints: []
+    # - port: proxy-metrics
+    #   path: /metrics
 
   # -- PrometheusRule configuration for recording rules
   # Recording rules aggregate high-cardinality metrics for efficient querying
