@@ -21,15 +21,68 @@ service and its stores. Calls report an error when the endpoint is missing or un
 toolsets = ["core", "config", "observability/korrel8r"]
 
 [toolset_configs."observability/korrel8r"]
-url = "https://korrel8r.example.com"
+url = "https://korrel8r.example.com" # optional: discovery is used when unset
 # auth_mode = "header"  # default: forward this MCP caller's bearer token
 # auth_mode = "kubeconfig" # instead forward the kubeconfig/ServiceAccount bearer token
 # timeout = "2m"         # per-call backstop; change if traversals take longer
+# use_route = true       # resolve discovered instances through OpenShift Routes
 ```
 
 `url` must be an HTTP(S) base URL, optionally with a path; userinfo, query,
-and fragment are unsupported. The backend endpoint is global, not selected by
-Kubernetes context. Each HTTPS request carries the caller's bearer token; `header`
+and fragment are unsupported. With a configured `url` the backend endpoint is
+global, not selected by Kubernetes context.
+
+### Discovery
+
+When `url` is unset, the toolset discovers Korrel8r Services in the cluster:
+Services labelled `app.kubernetes.io/name=korrel8r` in any namespace that
+have exactly one port or, with `use_route`, a Route (other Services are
+ignored). A single instance is used automatically. When there are several,
+`korrel8r_instances` lists them and selects one for the current MCP session
+(see below); until then, every korrel8r tool returns an error listing the
+instances. In stateless mode there are no sessions to hold a selection, so
+`korrel8r_instances` is not offered and several instances are an error: set
+`url`.
+
+Discovered URLs are always `https`, either in-cluster service DNS
+(`https://<name>.<namespace>.svc:<port>`) or, with `use_route = true`, the
+host of an OpenShift Route for the Service (a Route with the same name, or any
+Route targeting it). Route lookups fall back to service DNS when no Route is
+found, so `use_route` also works on clusters without Routes. `use_route` lets
+the server run outside the cluster, where service DNS is unreachable; the
+discovery label, the Route lookup order and the https scheme follow the tempo
+and loki toolsets.
+
+Discovery runs on every call (one Service list), so instances added or removed
+are noticed immediately. A selection made with `korrel8r_instances` persists
+until the session selects again, even if the instance later disappears.
+
+#### Trust
+
+Discovery trusts a label. Tempo and loki discovery trusts operator-managed
+custom resources, which only administrators normally create; here, anyone who
+can create a Service in any namespace can add one labelled
+`app.kubernetes.io/name=korrel8r`. Such a Service is listed like any other, and
+if it is the only one, or is selected with `korrel8r_instances`, korrel8r tools
+send requests to it, including the caller's bearer token in `header` auth mode.
+An extra labelled Service also turns the single-instance case into the
+several-instances error. Use discovery only where creating Services is
+restricted to trusted users, or set `url` to pin the endpoint. Discovery uses
+the caller's own Kubernetes permissions, so callers only see Services they can
+list.
+
+### The `korrel8r_instances` tool
+
+`korrel8r_instances` lists the discovered instances and which one this session
+uses (`selected`: the chosen instance, or the only one). Passing `namespace`
+and `name` selects that instance for all korrel8r tools in this session; only
+discovered instances can be selected.
+The tool is not offered when `url` is configured, since the endpoint is then
+fixed by the server configuration; a client calling it from a stale tool list
+gets that error. Selections are per MCP session: one session's choice never
+affects another, and sessions idle for more than 24 hours are forgotten.
+
+Each HTTPS request carries the caller's bearer token; `header`
 forwards the bearer token from the MCP request, while `kubeconfig` forwards the
 bearer token (`token` or `tokenFile`) of the configured kubeconfig or the
 in-cluster ServiceAccount. Only bearer tokens are forwarded: kubeconfigs that
@@ -87,7 +140,8 @@ disabled_tools = ["korrel8r_get_console", "korrel8r_show_in_console"]
 
 | Symptom | Check |
 |---|---|
-| Endpoint not configured | Set `[toolset_configs."observability/korrel8r"].url` before calling Korrel8r tools. |
+| `no usable korrel8r Service found` | No Service labelled `app.kubernetes.io/name=korrel8r` with exactly one port (or a Route with `use_route`) exists; fix or deploy one, or set `url`. |
+| `N korrel8r instances found and none is selected` | Several instances: call `korrel8r_instances` with `namespace` and `name` to select one, or pin one with `url`. |
 | Unauthorized with an `http://` URL | Bearer tokens are only sent over HTTPS; use an `https://` endpoint. |
 | `refusing to send credentials` | The service redirected to another origin; configure the URL it redirects to. |
 | Unauthorized or no data | Check the caller's token, or that the kubeconfig has a bearer token for `auth_mode = "kubeconfig"`; then backend RBAC and service stores. |

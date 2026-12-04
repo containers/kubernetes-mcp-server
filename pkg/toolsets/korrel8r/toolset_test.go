@@ -16,6 +16,7 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
 	adapter "github.com/containers/kubernetes-mcp-server/pkg/toolsets/korrel8r"
 	"github.com/google/jsonschema-go/jsonschema"
 	korrel8rapi "github.com/korrel8r/korrel8r/pkg/api"
@@ -55,7 +56,8 @@ func (s *Suite) tool(name string) api.ServerTool {
 
 func (s *Suite) TestRegistry() {
 	downstream := (&adapter.Toolset{}).GetTools(s.T().Context(), api.ToolsetContext{})
-	s.Require().Len(downstream, len(upstream.ToolNames))
+	s.Require().Len(downstream, len(upstream.ToolNames)+1, "upstream tools plus korrel8r_instances")
+	s.Equal("korrel8r_instances", downstream[len(upstream.ToolNames)].Tool.Name)
 	for i, name := range upstream.ToolNames {
 		s.Run(name, func() {
 			binding, ok := upstream.BindTool(nil, name)
@@ -76,6 +78,7 @@ func (s *Suite) TestRegistry() {
 			}
 			s.JSONEq(expected, string(b))
 			s.False(downstream[i].IsClusterAware())
+			s.Equal(discoveryRBAC, downstream[i].RBAC)
 			if name == upstream.GetObjects {
 				s.Contains(downstream[i].Tool.InputSchema.Properties["query"].Description, "'korrel8r_help'")
 				s.Contains(binding.Tool.InputSchema.(*jsonschema.Schema).Properties["query"].Description, "'help'")
@@ -83,6 +86,51 @@ func (s *Suite) TestRegistry() {
 		})
 	}
 	s.Equal(true, *s.tool(upstream.ShowInConsole).Tool.Annotations.DestructiveHint)
+}
+
+// discoveryRBAC is the access needed to discover Korrel8r Services and their Routes.
+var discoveryRBAC = api.RBACBounded(
+	api.RBACRequirement{
+		Verbs:     []string{"list"},
+		Target:    api.RBACTarget{Resource: &api.RBACResourceTarget{Resource: "services"}},
+		Namespace: &api.RBACNamespace{AllNamespaces: true},
+	},
+	api.RBACRequirement{
+		Verbs:     []string{"get", "list"},
+		Target:    api.RBACTarget{Resource: &api.RBACResourceTarget{APIGroup: "route.openshift.io", Resource: "routes"}},
+		Namespace: &api.RBACNamespace{AllNamespaces: true},
+	},
+)
+
+func (s *Suite) korrel8rConfig(toml string) (*adapter.Config, error) {
+	cfg, err := config.ReadToml(s.T().Context(), []byte("[toolset_configs.\"observability/korrel8r\"]\n"+toml), config.WithBaseDefault())
+	if err != nil {
+		return nil, err
+	}
+	c, ok := cfg.GetToolsetConfig(adapter.ToolsetName)
+	s.Require().True(ok)
+	return c.(*adapter.Config), nil
+}
+
+func (s *Suite) TestConfig() {
+	s.Run("url is optional", func() {
+		_, err := s.korrel8rConfig("auth_mode = \"header\"\n")
+		s.NoError(err)
+	})
+	s.Run("invalid url still rejected", func() {
+		_, err := s.korrel8rConfig("url = \"ftp://x\"\n")
+		s.ErrorContains(err, "invalid korrel8r url")
+	})
+	s.Run("use_route installs resolver", func() {
+		cfg, err := s.korrel8rConfig("use_route = true\n")
+		s.Require().NoError(err)
+		s.IsType(&openshift.Korrel8rResolver{}, cfg.Resolver)
+	})
+	s.Run("no resolver without use_route", func() {
+		cfg, err := s.korrel8rConfig("auth_mode = \"header\"\n")
+		s.Require().NoError(err)
+		s.Nil(cfg.Resolver)
+	})
 }
 
 // Every quoted tool reference must be prefixed, at any schema depth. The
@@ -171,10 +219,10 @@ func (s *Suite) TestConsoleSessionsAndErrors() {
 func (s *Suite) TestUnconfiguredToolset() {
 	cfg := config.BaseDefault()
 	s.NotContains(cfg.Toolsets.Get(), adapter.ToolsetName, "Korrel8r must be opt-in")
-	params := api.ToolHandlerParams{Context: s.T().Context(), Config: cfg, KubernetesClient: &kube{}, Request: request(nil)}
+	params := api.ToolHandlerParams{Context: s.T().Context(), Config: cfg, KubernetesClient: newDiscoveryKube(nil), Request: request(nil)}
 	result, err := s.tool(upstream.ListDomains).Handler(params)
 	s.Require().NoError(err)
-	s.ErrorContains(result.Error, `set [toolset_configs."observability/korrel8r"].url`)
+	s.EqualError(result.Error, noInstancesError)
 }
 
 func (s *Suite) TestKubeconfigAuthMode() {
@@ -536,12 +584,13 @@ func (s *Suite) TestConfiguredTimeout() {
 
 func (s *Suite) TestValidationAndCancellation() {
 	for _, url := range []string{
-		"", "https://", "file:///tmp/x", "ftp://example.com",
+		"https://", "file:///tmp/x", "ftp://example.com",
 		"https://user@example.com", "https://example.com/path?query=1",
 		"https://example.com/path?", "https://example.com/path#fragment", "https://example.com/path#",
 	} {
 		s.Run(url, func() { s.Error((&adapter.Config{URL: url}).Validate()) })
 	}
+	s.NoError((&adapter.Config{}).Validate(), "an empty url means discovery")
 	s.Error((&adapter.Config{URL: "https://example.com", Timeout: -time.Second}).Validate())
 	s.NoError((&adapter.Config{URL: "HTTPS://example.com", Timeout: time.Minute}).Validate())
 	// Both HTTP and HTTPS endpoints are allowed unless require_tls is enabled.

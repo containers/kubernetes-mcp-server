@@ -981,6 +981,10 @@ Do not retry 400, 404, or 413.
   - `search` (``) - The troubleshooting panel displays the results of this correlation search.
   - `view` (`string`) - Query for the main console view, in DOMAIN:CLASS:SELECTOR format.
 
+- **korrel8r_instances** - List Korrel8r instances in the cluster and show which one this session uses. Pass namespace and name to select an instance for all korrel8r tools in this session. Call this when a korrel8r tool reports that no instance is selected.
+  - `name` (`string`) - Name of the Korrel8r instance to select. Requires namespace.
+  - `namespace` (`string`) - Namespace of the Korrel8r instance to select. Requires name.
+
 </details>
 
 <details>

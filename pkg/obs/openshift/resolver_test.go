@@ -151,3 +151,22 @@ func TestMetricsRouteResolver_Alertmanager(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://alertmanager.apps.example.com", url)
 }
+
+func TestKorrel8rResolver_ByServiceName(t *testing.T) {
+	client := newFakeClientWithRoutes(newRoute("ns", "korrel8r", "k.apps.example"))
+	url, err := (&Korrel8rResolver{}).ResolveEndpoint(context.Background(), client, "ns", "korrel8r")
+	require.NoError(t, err)
+	require.Equal(t, "https://k.apps.example", url)
+}
+
+func TestKorrel8rResolver_ByTargetService(t *testing.T) {
+	client := newFakeClientWithRoutes(newRouteWithTarget("ns", "other", "other.apps.example", "korrel8r"))
+	url, err := (&Korrel8rResolver{}).ResolveEndpoint(context.Background(), client, "ns", "korrel8r")
+	require.NoError(t, err)
+	require.Equal(t, "https://other.apps.example", url)
+}
+
+func TestKorrel8rResolver_NotFound(t *testing.T) {
+	_, err := (&Korrel8rResolver{}).ResolveEndpoint(context.Background(), newFakeClientWithRoutes(), "ns", "korrel8r")
+	require.Error(t, err)
+}
