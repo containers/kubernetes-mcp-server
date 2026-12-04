@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,7 +9,10 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/config/configtest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/suite"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/yaml"
 )
 
@@ -87,6 +91,42 @@ func (s *PodsRunSuite) TestPodsRun() {
 			s.Equal("kubernetes-mcp-server-run-sandbox", selectorMap["app.kubernetes.io/part-of"], "invalid service selector, expected app.kubernetes.io/part-of")
 		})
 	})
+	s.Run("pods_run(image=nginx, port=0) exposes no port and creates only Pod", func() {
+		res, err := s.CallTool("pods_run", map[string]interface{}{"image": "nginx", "port": 0})
+		s.Require().NoError(err)
+		s.Require().False(res.IsError)
+		var decoded []unstructured.Unstructured
+		s.Require().NoError(yaml.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &decoded))
+		s.Len(decoded, 1)
+		s.Equal("Pod", decoded[0].GetKind())
+	})
+	for _, tc := range []struct {
+		name string
+		port int64
+	}{
+		{name: "negative port", port: -80},
+		{name: "port above 65535", port: 65536},
+		{name: "port overflows signed int32 negative (2^31 + 80)", port: 2147483728},
+		{name: "port wraps int32 to 80 (2^32 + 80)", port: 4294967376},
+	} {
+		s.Run("pods_run rejects "+tc.name, func() {
+			podName := fmt.Sprintf("invalid-port-%d", tc.port)
+			res, err := s.CallTool("pods_run", map[string]interface{}{
+				"image": "nginx",
+				"name":  podName,
+				"port":  tc.port,
+			})
+			s.Require().NoError(err)
+			s.True(res.IsError, "call tool should fail for port %d", tc.port)
+			s.Contains(res.Content[0].(*mcp.TextContent).Text, "port must be between 1 and 65535")
+
+			kc := kubernetes.NewForConfigOrDie(test.EnvTestRestConfig())
+			_, podErr := kc.CoreV1().Pods("default").Get(s.T().Context(), podName, metav1.GetOptions{})
+			s.True(apierrors.IsNotFound(podErr), "pod %s should not be created on invalid port", podName)
+			_, svcErr := kc.CoreV1().Services("default").Get(s.T().Context(), podName, metav1.GetOptions{})
+			s.True(apierrors.IsNotFound(svcErr), "service %s should not be created on invalid port", podName)
+		})
+	}
 }
 
 func (s *PodsRunSuite) TestPodsRunDenied() {
