@@ -329,7 +329,9 @@ func initPods(inspector api.ClusterInspector) []api.ServerTool {
 					},
 					"port": {
 						Type:        "number",
-						Description: "TCP/IP port to expose from the Pod container (Optional, no port exposed if not provided)",
+						Description: "TCP/IP port to expose from the Pod container (Optional, 1-65535; 0 or omitted exposes no port)",
+						Minimum:     ptr.To(float64(0)),
+						Maximum:     ptr.To(float64(65535)),
 					},
 				},
 				Required: []string{"image"},
@@ -539,11 +541,14 @@ func podsRun(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	ns := p.OptionalString("namespace", "")
 	name := p.OptionalString("name", "")
 	image := p.RequiredString("image")
-	port := int32(p.OptionalInt64("port", 0))
+	port := p.OptionalInt64("port", 0)
 	if err := p.Err(); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to run pod: %w", err)), nil
 	}
-	resources, err := kubernetes.NewCore(params).PodsRun(params, ns, name, image, port)
+	if port < 0 || port > 65535 {
+		return api.NewToolCallResult("", fmt.Errorf("failed to run pod: port must be between 1 and 65535 (0 or omitted to expose no port), got %d", port)), nil
+	}
+	resources, err := kubernetes.NewCore(params).PodsRun(params, ns, name, image, int32(port))
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to run pod %s in namespace %s: %w", name, ns, err)), nil
 	}

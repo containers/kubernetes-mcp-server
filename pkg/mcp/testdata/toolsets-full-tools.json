@@ -866,7 +866,9 @@
           "type": "string"
         },
         "port": {
-          "description": "TCP/IP port to expose from the Pod container (Optional, no port exposed if not provided)",
+          "description": "TCP/IP port to expose from the Pod container (Optional, 1-65535; 0 or omitted exposes no port)",
+          "maximum": 65535,
+          "minimum": 0,
           "type": "number"
         }
       },

@@ -179,6 +179,9 @@ func (c *Core) PodsLogLimited(ctx context.Context, namespace, name, container st
 }
 
 func (c *Core) PodsRun(ctx context.Context, namespace, name, image string, port int32) ([]*unstructured.Unstructured, error) {
+	if port < 0 || port > 65535 {
+		return nil, fmt.Errorf("port must be between 1 and 65535 (0 to expose no port), got %d", port)
+	}
 	if name == "" {
 		name = version.BinaryName + "-run-" + rand.String(5)
 	}
