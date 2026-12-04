@@ -23,10 +23,26 @@ const (
 
 // GroupVersionResource definitions for Tekton resources
 var (
-	pipelineGVR      = tektonv1.SchemeGroupVersion.WithResource("pipelines")
-	pipelineRunGVR   = tektonv1.SchemeGroupVersion.WithResource("pipelineruns")
-	taskGVR          = tektonv1.SchemeGroupVersion.WithResource("tasks")
-	taskRunGVR       = tektonv1.SchemeGroupVersion.WithResource("taskruns")
+	pipelineGVR = schema.GroupVersionResource{
+		Group:    "tekton.dev",
+		Version:  "v1",
+		Resource: "pipelines",
+	}
+	pipelineRunGVR = schema.GroupVersionResource{
+		Group:    "tekton.dev",
+		Version:  "v1",
+		Resource: "pipelineruns",
+	}
+	taskGVR = schema.GroupVersionResource{
+		Group:    "tekton.dev",
+		Version:  "v1",
+		Resource: "tasks",
+	}
+	taskRunGVR = schema.GroupVersionResource{
+		Group:    "tekton.dev",
+		Version:  "v1",
+		Resource: "taskruns",
+	}
 	pacRepositoryGVR = schema.GroupVersionResource{
 		Group:    "pipelinesascode.tekton.dev",
 		Version:  "v1alpha1",
