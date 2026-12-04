@@ -67,6 +67,24 @@ loki_url = "http://127.0.0.1:3100"
 E2E tests do **not** need port-forwards — they deploy the MCP server in-cluster and use
 service DNS (see `test/e2e/obs_helpers_test.go`).
 
+### Troubleshooting port-forwards
+
+If `make expose-obs` fails, it automatically prints a diagnostic for the failing
+backend: the HTTP probe result (status code and body), the port-forward process
+state, the captured port-forward logs, and the backend's pods and service endpoints.
+Readiness failures leave the port-forwards running, so diagnostics can be re-run:
+
+```bash
+make diagnose-obs                        # all backends
+make diagnose-obs OBS_DIAG_BACKEND=loki  # a single backend
+make stop-obs                            # stop the port-forwards afterwards
+```
+
+Note: the Loki readiness probe sends the `network` tenant via `X-Scope-OrgID`
+(override with `OBS_LOKI_TENANT=...`). The LokiStack passthrough gateway answers
+HTTP 400 to any request without that header, and does not serve `/` or `/ready` on
+its API port — see the notes in `build/obs.mk`.
+
 ### Pass rate target
 
 Target **≥ 80%** task and assertion pass rate. The CI workflow uses `task-pass-threshold: 0.8` and `assertion-pass-threshold: 0.8`. Obs evals are **not** in the default weekly `core` suite; run them locally or trigger `/run-mcpchecker obs` on a PR.
