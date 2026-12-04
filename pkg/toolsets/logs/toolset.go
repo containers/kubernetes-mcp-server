@@ -32,7 +32,7 @@ func (t *Toolset) GetTools(_ context.Context, toolsetContext api.ToolsetContext)
 }
 
 func (t *Toolset) GetPrompts(_ context.Context, _ api.ToolsetContext) []api.ServerPrompt {
-	return nil
+	return initGuestInvestigationPrompts()
 }
 
 func (t *Toolset) GetResources(_ context.Context, _ api.ToolsetContext) []api.ServerResource {
