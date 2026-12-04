@@ -264,7 +264,7 @@ If the new files fail to parse (including unknown keys), a non-reloadable option
 
 A SIGHUP that would change a non-reloadable option is rejected and the process exits. Restart to apply those values. That includes:
 
-- Listen/TLS: `port`, `bind_address`, `metrics_port`, `tls_cert`, `tls_key`, `require_tls`, `tls_min_version`, `tls_cipher_suites`, `http.read_header_timeout`
+- Listen/TLS: `port`, `bind_address`, `metrics_port`, `metrics_bind_address`, `tls_cert`, `tls_key`, `require_tls`, `tls_min_version`, `tls_cipher_suites`, `http.read_header_timeout`
 - Process shape: `stateless`, `disable_localhost_protection`, `server_instructions`, `apps_enabled`
 - Cluster connection: `kubeconfig`, `cluster_provider_strategy`, `cluster_provider_configs`
 - Kubernetes client: `kube_client_qps`, `kube_client_burst`, watcher/poll timings
@@ -281,8 +281,9 @@ SIGHUP is not available on Windows; restart the process.
 | `log_level` | integer | `0` | Logging verbosity level (0-9). Higher values produce more verbose output. Similar to [kubectl logging levels](https://kubernetes.io/docs/reference/kubectl/quick-reference/#kubectl-output-verbosity-and-debugging). |
 | `log_file` | string | `""` | Path to a server log file. Required for logging in stdio mode (where stdout is reserved for the MCP protocol); replaces stdout logging in HTTP mode. The file is created if it does not exist and opened in append mode (`O_APPEND`, `0o600`). Use the special value `stderr` to route logs to stderr without opening a file. |
 | `port` | string | `""` | When set, starts the MCP server in HTTP mode (Streamable HTTP at `/mcp`) on the specified port. |
-| `bind_address` | string | `"0.0.0.0"` | Address to bind the HTTP server to. Set to `127.0.0.1` to restrict to localhost. A warning is logged when listening on all interfaces (`0.0.0.0` or `::`) without TLS or OAuth, and when a separate metrics port is bound to all interfaces (the metrics server never uses TLS or OAuth). |
-| `metrics_port` | string | `""` | When set (in HTTP mode), starts a separate HTTP server on this port serving only `/metrics`, `/stats`, and `/healthz` endpoints. Useful for Kubernetes deployments with network policies to separate metrics scraping from MCP protocol access. The metrics server uses the same `bind_address` but does not use TLS or OAuth. A warning is logged if `bind_address` is all interfaces (`0.0.0.0` or `::`). |
+| `bind_address` | string | `"0.0.0.0"` | Address to bind the HTTP server to. Set to `127.0.0.1` to restrict to localhost. A warning is logged when listening on all interfaces (`0.0.0.0` or `::`) without TLS or OAuth, and when the separate metrics server is bound to all interfaces (the metrics server never uses TLS or OAuth). |
+| `metrics_port` | string | `""` | When set (in HTTP mode), starts a separate HTTP server on this port serving only `/metrics`, `/stats`, and `/healthz` endpoints. Useful for Kubernetes deployments with network policies to separate metrics scraping from MCP protocol access. The metrics server binds to `metrics_bind_address`, or to `bind_address` when that is empty, and does not use TLS or OAuth. A warning is logged if it is bound to all interfaces (`0.0.0.0` or `::`). |
+| `metrics_bind_address` | string | `""` | Address to bind the separate metrics server (`metrics_port`) to. Empty uses `bind_address`. Lets the MCP port stay on `127.0.0.1` behind a proxy while `/metrics` and `/healthz` stay reachable for Prometheus and kubelet probes. Requires `metrics_port`. |
 | `list_output` | string | `"table"` | Output format for resource list operations. Valid values: `yaml`, `table`. |
 | `apps_enabled` | boolean | `false` | Enables MCP Apps resources and interactive views for tools that support them. Requires server restart. |
 | `stateless` | boolean | `false` | When `true`, disables tool and prompt change notifications. Useful for container deployments, load balancing, and serverless environments. |
@@ -295,7 +296,7 @@ SIGHUP is not available on Windows; restart the process.
 
 The Streamable HTTP handler (go-sdk) rejects requests accepted on a loopback address (`127.0.0.1`, `::1`) when `Host` is not localhost. That blocks browser DNS rebinding against a local MCP server. It also 403s the usual in-pod sidecar pattern: kube-rbac-proxy `--upstream=http://127.0.0.1:8080/` keeps `Host: <service>:<port>`. Set `disable_localhost_protection = true` in that case.
 
-For that sidecar deploy, also set `bind_address = "127.0.0.1"` so only the proxy can reach the MCP port. The flag is not what enforces that: default `bind_address` is `0.0.0.0`, and traffic to `podIP:<port>` never hits the Host check (the accept address is not loopback), so other pods can skip kube-rbac-proxy. `metrics_port` uses the same `bind_address`; cluster Prometheus scrapes will fail unless metrics are scraped from a sidecar or you keep a non-loopback bind.
+For that sidecar deploy, also set `bind_address = "127.0.0.1"` so only the proxy can reach the MCP port. The flag is not what enforces that: default `bind_address` is `0.0.0.0`, and traffic to `podIP:<port>` never hits the Host check (the accept address is not loopback), so other pods can skip kube-rbac-proxy. `metrics_port` uses `bind_address` too unless you set `metrics_bind_address`: set it to `0.0.0.0` so cluster Prometheus can scrape `/metrics` and the kubelet can probe `/healthz` on the metrics port while the MCP port stays on loopback.
 
 Do not enable `disable_localhost_protection` for a laptop process listening on all interfaces without a trusted proxy. `trust_proxy_headers` does not rewrite `Host` and does not disable this check. Changing the value requires a restart.
 
@@ -304,6 +305,8 @@ Do not enable `disable_localhost_protection` for a laptop process listening on a
 port = "8080"
 bind_address = "127.0.0.1"
 disable_localhost_protection = true
+metrics_port = "9090"
+metrics_bind_address = "0.0.0.0"  # scrape and probe the metrics port directly
 ```
 
 **Example:**

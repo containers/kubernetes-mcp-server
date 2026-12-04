@@ -245,6 +245,8 @@ type Config struct {
 	BindAddress Option[string]
 	// MetricsPort, when set in HTTP mode, starts a separate server for /metrics, /stats, and /healthz.
 	MetricsPort Option[string]
+	// MetricsBindAddress is the address to bind the separate metrics server to. Empty uses BindAddress.
+	MetricsBindAddress Option[string]
 	// ListOutput is the output format for resource list operations (yaml or table).
 	ListOutput Option[string]
 	// MaxBackendResponseBytes is the maximum number of bytes read from one
@@ -436,7 +438,9 @@ func newConfig() *Config {
 		Port:        opt("port", "").desc("HTTP listen port (empty is stdio)"),
 		BindAddress: opt("bind_address", "0.0.0.0").desc("Address to bind the HTTP server"),
 		MetricsPort: opt("metrics_port", "").validate(validateMetricsPortNumber).desc("Separate metrics server port"),
-		ListOutput:  opt("list_output", "table").reload().validate(validateListOutput).desc("Output format for resource list operations"),
+		MetricsBindAddress: opt("metrics_bind_address", "").
+			desc("Address to bind the separate metrics server (empty uses bind_address)"),
+		ListOutput: opt("list_output", "table").reload().validate(validateListOutput).desc("Output format for resource list operations"),
 		MaxBackendResponseBytes: opt("max_backend_response_bytes", int64(DefaultMaxBackendResponseBytes)).reload().validate(func(v int64) error {
 			if v < 0 {
 				return fmt.Errorf("max_backend_response_bytes must not be negative (got %d)", v)
