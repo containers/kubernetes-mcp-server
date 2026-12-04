@@ -49,6 +49,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
+            {{- with include "kubernetes-mcp-server.metricsPort" . }}
+            - name: metrics
+              containerPort: {{ . }}
+              protocol: TCP
+            {{- end }}
           args:
             - "--config"
             - "{{ .Values.configFilePath }}"

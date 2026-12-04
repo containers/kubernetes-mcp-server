@@ -67,6 +67,9 @@ helm-validate: helm kubeconform ## Validate Helm chart manifests with kubeconfor
 	@echo "Validating with configmap-numeric-test values..."
 	@bash -o pipefail -c '$(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/configmap-numeric-test-values.yaml | $(KUBECONFORM) -strict -summary -ignore-missing-schemas'
 	@echo ""
+	@echo "Validating with metrics port and sidecar values..."
+	@bash -o pipefail -c '$(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/metrics-sidecar-test-values.yaml | $(KUBECONFORM) -strict -summary -ignore-missing-schemas'
+	@echo ""
 	@echo "Validating with Gateway API HTTPRoute values..."
 	@bash -o pipefail -c '$(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/httproute-test-values.yaml | $(KUBECONFORM) -strict -summary -ignore-missing-schemas'
 	@echo ""

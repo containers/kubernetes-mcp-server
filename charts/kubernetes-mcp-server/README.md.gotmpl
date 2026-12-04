@@ -128,6 +128,31 @@ extraContainers:
 
 Each container accepts any valid Kubernetes container field including `image`, `command`, `args`, `env`, `volumeMounts`, `resources`, `ports`, and more.
 
+### Metrics
+
+`metrics.serviceMonitor.enabled` scrapes `/metrics` from the Service's `http` port. When the server runs behind a proxy sidecar (`service.targetPort` set to the sidecar's port), that port needs the proxy's credentials. Set `config.metrics_port` instead: the chart adds a `metrics` port to the container and the Service, and the ServiceMonitor scrapes it over plain HTTP, since the separate metrics server never serves TLS.
+
+A sidecar's own metrics can be exposed with `service.extraPorts` and scraped with `metrics.serviceMonitor.extraEndpoints`:
+
+```yaml
+config:
+  metrics_port: "9090"
+service:
+  targetPort: proxy
+  extraPorts:
+    - name: proxy-metrics
+      port: 9901
+      targetPort: proxy-metrics
+metrics:
+  serviceMonitor:
+    enabled: true
+    extraEndpoints:
+      - port: proxy-metrics
+        path: /metrics
+```
+
+The `metrics` port has to be reachable from Prometheus, so the metrics server can't listen on loopback; see [Server Settings](https://github.com/containers/kubernetes-mcp-server/blob/main/docs/configuration.md#server-settings) for the address it binds to.
+
 {{ template "chart.valuesSection" . }}
 
 ## Updating the README

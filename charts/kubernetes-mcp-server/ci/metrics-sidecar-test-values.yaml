@@ -1,0 +1,34 @@
+# Test values for the separate metrics port and a proxy sidecar's metrics:
+# config.metrics_port adds a `metrics` container and Service port and moves the
+# ServiceMonitor to it; service.extraPorts and metrics.serviceMonitor.extraEndpoints
+# expose and scrape a sidecar's port.
+
+ingress:
+  host: localhost
+
+config:
+  metrics_port: "9090"
+
+service:
+  targetPort: proxy
+  extraPorts:
+    - name: proxy-metrics
+      port: 9901
+      targetPort: proxy-metrics
+      protocol: TCP
+
+metrics:
+  serviceMonitor:
+    enabled: true
+    extraEndpoints:
+      - port: proxy-metrics
+        path: /stats/prometheus
+
+extraContainers:
+  - name: proxy
+    image: quay.io/prometheus/busybox:latest
+    ports:
+      - name: proxy
+        containerPort: 8443
+      - name: proxy-metrics
+        containerPort: 9901
