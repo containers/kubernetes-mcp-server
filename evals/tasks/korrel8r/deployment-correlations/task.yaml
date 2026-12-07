@@ -3,6 +3,7 @@ apiVersion: mcpchecker/v1alpha2
 metadata:
   labels:
     suite: korrel8r
+    scope: graph
     project: korrel8r
     requires: korrel8r
   annotations:

@@ -265,7 +265,7 @@ and only needed for the project-specific scenarios noted.
 | [Helm](https://helm.sh) | `helm` | 3 |
 | [Istio](https://istio.io) | `kiali` | 5 |
 | [Kiali](https://kiali.io) | `kiali` | 16 |
-| [Korrel8r](https://korrel8r.github.io/korrel8r/) | `korrel8r` | 1 |
+| [Korrel8r](https://korrel8r.github.io/korrel8r/) | `korrel8r` | 3 |
 | [Kubernetes](https://kubernetes.io) | - | 35 |
 | [KubeVirt](https://kubevirt.io) | `kubevirt`, `tekton` | 30 |
 | [NetObserv](https://netobserv.io) | `netobserv` | 4 |
@@ -956,30 +956,49 @@ Do not retry 400, 404, or 413.
 <summary>observability/korrel8r</summary>
 
 - **korrel8r_list_domains** - Use this when you need to find known domains and configured stores. Use 'korrel8r_list_domain_classes' to find classes for a domain.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
 
 - **korrel8r_list_domain_classes** - Use this when you need a domain's classes for queries or graph goals (domain:class). Use 'korrel8r_help' for unfamiliar selectors.
   - `domain` (`string`) **(required)** - Name of the domain to list
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
 
 - **korrel8r_help** - Use this when you need query syntax or examples for a specified domain.
   - `domain` (`string`) **(required)** - Name of the domain to get help for.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
 
 - **korrel8r_create_neighbors_graph** - Explore what is related to a failing workload or other resource or signal. Use first for open-ended investigations across Kubernetes resources and observability signals instead of guessing related object names. Example: {"start":{"queries":["k8s:Deployment.v1.apps:{\"namespace\":\"default\",\"name\":\"my-deployment\"}"]},"depth":2}. The selector is JSON text inside the query string; depth 1 finds direct neighbors, 2 follows one more hop. Verify relevant graph queries with 'korrel8r_get_objects'; correlation is not proof of cause.
   - `depth` (`integer`) **(required)** - Maximum number of correlation steps to follow from the start. Depth 1 returns direct correlations only.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
   - `start` (`object`) **(required)** - Starting point for the search.
 
 - **korrel8r_create_goals_graph** - Find a specific class of data related to a resource or signal, such as application logs for a Deployment. Use for targeted investigations: {"start":{"queries":["k8s:Deployment.v1.apps:{\"namespace\":\"default\",\"name\":\"my-deployment\"}"]},"goals":["log:application"]}. The selector is JSON text inside the query string. For unfamiliar classes or selectors, use 'korrel8r_list_domains', 'korrel8r_list_domain_classes', and 'korrel8r_help' with a domain. Application logs work via the Kubernetes API without a separate log store; Events are k8s resources (k8s:Event.v1), not a separate domain. Verify graph queries with 'korrel8r_get_objects'.
   - `goals` (``) **(required)** - Goal classes in DOMAIN:CLASS format, e.g. log:application, alert:alert.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
   - `start` (`object`) **(required)** - Starting point for the search.
 
 - **korrel8r_get_objects** - Fetch full objects to verify graph results. Pass a graph node's queries[].query (domain:class:selector), or a known query. Use 'korrel8r_help' with a domain if constructing an unfamiliar query. Bound results with constraint.limit or constraint.start/end (RFC 3339).
   - `constraint` (``) - Set limit to bound results; start/end (RFC 3339) for time ranges.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
   - `query` (`string`) **(required)** - Query string 'domain:class:selector'. Use 'korrel8r_help' for unfamiliar query syntax.
 
 - **korrel8r_get_console** - Read the user's OpenShift console view/search when asked "what am I looking at?". Only works when the user is logged in to the OpenShift console and has enabled AI navigation for their session. Report if the console is unavailable.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
 
 - **korrel8r_show_in_console** - Display a query (view) and/or graph (search) in the user's OpenShift console. Only works when the user is logged in to the OpenShift console and has enabled AI navigation for their session. Report if the console is unavailable.
+  - `korrel8rName` (`string`) - Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
+  - `korrel8rNamespace` (`string`) - Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.
   - `search` (``) - The troubleshooting panel displays the results of this correlation search.
   - `view` (`string`) - Query for the main console view, in DOMAIN:CLASS:SELECTOR format.
+
+- **korrel8r_list_instances** - List Korrel8r instances available in the Kubernetes cluster.
+When there is more than one, pass the returned korrel8rNamespace and korrel8rName to other Korrel8r tools.
 
 </details>
 

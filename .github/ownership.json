@@ -42,6 +42,18 @@
       "approvers": ["@aljesusg", "@josunect"]
     },
     {
+      "toolset": "korrel8r",
+      "paths": [
+        "/pkg/toolsets/korrel8r/",
+        "/pkg/mcp/korrel8r*",
+        "/build/korrel8r.mk",
+        "/evals/tasks/korrel8r/",
+        "/docs/korrel8r.md"
+      ],
+      "reviewers": [],
+      "approvers": ["@iNecas"]
+    },
+    {
       "toolset": "kubevirt",
       "paths": [
         "/pkg/toolsets/kubevirt/",
