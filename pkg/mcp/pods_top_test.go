@@ -92,6 +92,14 @@ func (s *PodsTopSuite) TestPodsTopMetricsAvailable() {
 				`"metadata":{"name":"pod-ns-5-5","namespace":"ns-5"},` +
 				`"containers":[{"name":"container-1","usage":{"cpu":"13m","memory":"37Mi","swap":"42Mi"}}]` +
 				`}`))
+			return
+		}
+		// Pod Metrics from configured namespace with pod-1 pod name
+		if req.URL.Path == "/apis/metrics.k8s.io/v1beta1/namespaces/default/pods/pod-1" {
+			_, _ = w.Write([]byte(`{"kind":"PodMetrics","apiVersion":"metrics.k8s.io/v1beta1",` +
+				`"metadata":{"name":"pod-1","namespace":"default"},` +
+				`"containers":[{"name":"container-1","usage":{"cpu":"11m","memory":"22Mi","swap":"33Mi"}}]` +
+				`}`))
 		}
 	}))
 	s.InitMcpClient()
@@ -183,6 +191,19 @@ func (s *PodsTopSuite) TestPodsTopMetricsAvailable() {
 
 		expectedTotal := regexp.MustCompile(`(?m)^\s+13m\s+37Mi\s+42Mi\s*$`)
 		s.Regexpf(expectedTotal, textContent, "expected total row '%s' not found in output:\n%s", expectedTotal.String(), textContent)
+	})
+
+	s.Run("pods_top(name=pod-1) returns pod metrics from configured namespace", func() {
+		result, err := s.CallTool("pods_top", map[string]interface{}{
+			"name": "pod-1",
+		})
+		s.Require().NotNil(result)
+		s.NoErrorf(err, "call tool failed %v", err)
+		textContent := result.Content[0].(*mcp.TextContent).Text
+		s.Falsef(result.IsError, "call tool failed %v", textContent)
+
+		expectedRow := regexp.MustCompile(`default\s+pod-1\s+container-1\s+11m\s+22Mi\s+33Mi`)
+		s.Regexpf(expectedRow, textContent, "expected row '%s' not found in output:\n%s", expectedRow.String(), textContent)
 	})
 
 	s.Run("pods_top[label_selector=app=pod-ns-5-42] returns pod metrics from pods matching selector", func() {
