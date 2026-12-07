@@ -191,8 +191,8 @@ reproducibility after a slot is updated.
 | `claude-sonnet-4-5-20251001` | `builtin-claude-sonnet-previous` | `anthropic:claude-sonnet-4-5-20250929` |
 | `claude-sonnet-5` | `builtin-claude-sonnet-latest` | `anthropic:claude-sonnet-5` |
 | `gemini-3.1-pro` | Pending GA availability | — |
-| `gemini-3.5-flash` | `builtin-gemini-flash-previous` | `google:gemini-3.5-flash` |
-| `gemini-3.6-flash` | `builtin-gemini-flash-latest` | `google:gemini-3.6-flash` |
+| `gemini-3.8-flash` | `builtin-gemini-flash-previous` | `google:gemini-3.8-flash` |
+| `gemini-4-hydrogen` | `builtin-gemini-flash-latest` | `google:gemini-4-hydrogen` |
 | `gemma-4-31b` | `builtin-gemma-latest` | `openai:gemma-4-31b` (self-hosted vLLM) |
 | `gpt-5.4` | `builtin-gpt-previous` | `openai:gpt-5.4-2026-03-05` |
 | `gpt-5.5` | `builtin-gpt-latest` | `openai:gpt-5.5-2026-04-23` |
