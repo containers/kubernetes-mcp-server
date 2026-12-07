@@ -265,7 +265,8 @@ func (c *Core) PodsTop(ctx context.Context, options api.PodsTopOptions) (*metric
 		return nil, errors.New("metrics API is not available")
 	}
 	namespace := options.Namespace
-	if options.AllNamespaces && namespace == "" {
+	// A pod name needs a namespace: all_namespaces applies only to the list.
+	if options.AllNamespaces && namespace == "" && options.Name == "" {
 		namespace = ""
 	} else {
 		namespace = c.NamespaceOrDefault(namespace)
