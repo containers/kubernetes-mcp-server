@@ -97,7 +97,7 @@ stop-obs: ## Stop obs port-forwards started by expose-obs
 OBS_DIAG_BACKEND ?= all
 
 .PHONY: diagnose-obs
-diagnose-obs: ## Diagnose obs port-forwards / backends (HTTP probe, pid state, cluster state)
+diagnose-obs: kubectl ## Diagnose obs port-forwards / backends (HTTP probe, pid state, cluster state)
 	@$(OBS_DIAG) $(OBS_DIAG_BACKEND)
 
 .PHONY: setup-obs-evals
