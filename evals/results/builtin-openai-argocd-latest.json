@@ -1252,7 +1252,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
+            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
           }
         ],
         "Success": true,
@@ -2849,8 +2849,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "1959",
-              "uid": "0373cf26-f85b-4f44-855f-c01d933c58cf"
+              "resourceVersion": "1954",
+              "uid": "5448ceda-bf31-4d0a-9772-5f2c96509adc"
             }
           },
           {
@@ -3098,8 +3098,8 @@
             "outputs": {
               "name": "argocd-eval-add-repo",
               "namespace": "",
-              "resourceVersion": "2023",
-              "uid": "dea431a8-5e1e-4369-a12f-b988ca53bbfb"
+              "resourceVersion": "2019",
+              "uid": "c3fb95fc-9c12-4b3b-8ae2-7c14bb44df18"
             }
           },
           {
@@ -3199,8 +3199,8 @@
             "outputs": {
               "name": "argocd-eval-cleanup",
               "namespace": "",
-              "resourceVersion": "2028",
-              "uid": "8d24ff0c-3edf-4865-b3e1-49fa3aee7653"
+              "resourceVersion": "2024",
+              "uid": "23d3cd5d-479d-4151-867d-e3dfda0f2732"
             }
           },
           {
@@ -3330,8 +3330,8 @@
             "outputs": {
               "name": "argocd-eval-app-proj",
               "namespace": "",
-              "resourceVersion": "2038",
-              "uid": "37de1e58-804c-49ec-857c-6e0632194732"
+              "resourceVersion": "2036",
+              "uid": "d8b949e5-86ab-4175-8487-01e1e038a704"
             }
           }
         ],
@@ -3431,8 +3431,8 @@
             "outputs": {
               "name": "argocd-eval-create-app",
               "namespace": "",
-              "resourceVersion": "2044",
-              "uid": "8ca74b29-8d5c-424a-af4e-c52b37cc11e2"
+              "resourceVersion": "2042",
+              "uid": "3a2a9c29-07d0-4015-8340-e49ea3b3a778"
             }
           }
         ],
@@ -3527,8 +3527,8 @@
             "outputs": {
               "name": "argocd-eval-create-appset",
               "namespace": "",
-              "resourceVersion": "2053",
-              "uid": "8329afe9-f7a0-43c9-afbf-78983667c4af"
+              "resourceVersion": "2049",
+              "uid": "5905513c-3831-4a33-9bb8-5ac53d6ab686"
             }
           }
         ],
@@ -3623,8 +3623,8 @@
             "outputs": {
               "name": "argocd-eval-create-proj",
               "namespace": "",
-              "resourceVersion": "2058",
-              "uid": "c3709766-d9c6-4cca-b9c2-b21a3019d80b"
+              "resourceVersion": "2054",
+              "uid": "addd5ffa-d26e-4794-99ff-464ab59063c9"
             }
           }
         ],
@@ -3719,8 +3719,8 @@
             "outputs": {
               "name": "argocd-eval-create-inst",
               "namespace": "",
-              "resourceVersion": "2081",
-              "uid": "15ceab83-3c02-44f2-a8c0-af2061f0db38"
+              "resourceVersion": "2077",
+              "uid": "8ccbb1bd-5f51-4b82-8466-4af934364186"
             }
           }
         ],
@@ -3815,8 +3815,8 @@
             "outputs": {
               "name": "argocd-eval-del-app",
               "namespace": "",
-              "resourceVersion": "2091",
-              "uid": "23186e43-ba3b-4108-b408-53873d4b4ea3"
+              "resourceVersion": "2087",
+              "uid": "a21b52a5-ffc4-40d7-985a-a9809b690ec2"
             }
           },
           {
@@ -3916,8 +3916,8 @@
             "outputs": {
               "name": "argocd-eval-fix-proj",
               "namespace": "",
-              "resourceVersion": "2100",
-              "uid": "32eef339-b696-4459-adbd-01114572b9af"
+              "resourceVersion": "2096",
+              "uid": "0c0df67a-9fd8-468c-8a81-9cfa73574fa7"
             }
           },
           {
@@ -4022,8 +4022,8 @@
             "outputs": {
               "name": "argocd-eval-full-setup",
               "namespace": "",
-              "resourceVersion": "2110",
-              "uid": "f5061992-b4eb-4901-9e2f-fb5c0a21a9f9"
+              "resourceVersion": "2106",
+              "uid": "e261c41c-50e2-4e6f-bd99-53468a4861da"
             }
           }
         ],
@@ -4128,8 +4128,8 @@
             "outputs": {
               "name": "argocd-eval-teardown",
               "namespace": "",
-              "resourceVersion": "2123",
-              "uid": "b80f900d-2058-4752-b776-852efac4b581"
+              "resourceVersion": "2119",
+              "uid": "18c395ea-0194-4df9-89a1-9b54165f1d70"
             }
           },
           {
@@ -4269,8 +4269,8 @@
             "outputs": {
               "name": "argocd-eval-get-app",
               "namespace": "",
-              "resourceVersion": "2143",
-              "uid": "1cefb7ec-bfa6-46d7-82d5-fad47e865064"
+              "resourceVersion": "2140",
+              "uid": "6efad553-8210-4bd5-99b3-5adeee8d7482"
             }
           },
           {
@@ -4370,8 +4370,8 @@
             "outputs": {
               "name": "argocd-eval-get-app-diff",
               "namespace": "",
-              "resourceVersion": "2152",
-              "uid": "4fc3ad49-544f-4b88-9c85-da9a02fc4ca2"
+              "resourceVersion": "2149",
+              "uid": "9ac0a371-bce9-4aae-8b4e-a5808d4b1d40"
             }
           },
           {
@@ -4471,8 +4471,8 @@
             "outputs": {
               "name": "argocd-eval-get-proj",
               "namespace": "",
-              "resourceVersion": "2160",
-              "uid": "637cff87-fe7b-49ab-9ff7-a93a571880ac"
+              "resourceVersion": "2156",
+              "uid": "c22fe4e0-606a-49b6-91f7-3225ea5f3477"
             }
           },
           {
@@ -4572,8 +4572,8 @@
             "outputs": {
               "name": "argocd-eval-get-inst",
               "namespace": "",
-              "resourceVersion": "2169",
-              "uid": "d5a397a7-c78f-48ce-9ce2-d27bf54b9bf1"
+              "resourceVersion": "2165",
+              "uid": "ad6a5921-fd74-42b1-bd6c-e34e559e1b82"
             }
           },
           {
@@ -4673,8 +4673,8 @@
             "outputs": {
               "name": "argocd-eval-list-app",
               "namespace": "",
-              "resourceVersion": "2175",
-              "uid": "04906416-e39e-45d4-87f2-3c3cae032777"
+              "resourceVersion": "2171",
+              "uid": "b60e19c3-7478-40a8-9839-6988c59d41e0"
             }
           },
           {
@@ -4784,8 +4784,8 @@
             "outputs": {
               "name": "argocd-eval-list-proj",
               "namespace": "",
-              "resourceVersion": "2184",
-              "uid": "7ae0e97c-5614-4a37-b5fa-abdf91f4566e"
+              "resourceVersion": "2180",
+              "uid": "b95d9f2b-b691-4c46-a410-9bf8e2721d4e"
             }
           },
           {
@@ -4895,8 +4895,8 @@
             "outputs": {
               "name": "argocd-eval-list-inst",
               "namespace": "",
-              "resourceVersion": "2198",
-              "uid": "82fcd839-e772-4269-969a-cf4b84805757"
+              "resourceVersion": "2194",
+              "uid": "53347695-ebfc-49e1-a7d6-734e4dea0dce"
             }
           },
           {
@@ -5006,8 +5006,8 @@
             "outputs": {
               "name": "argocd-eval-sync-waves",
               "namespace": "",
-              "resourceVersion": "2208",
-              "uid": "301022ed-d4ee-4305-b450-aa3492cd93e4"
+              "resourceVersion": "2204",
+              "uid": "ccb6ba01-6333-4cbc-9a67-10cea0f7a097"
             }
           }
         ],
@@ -5117,8 +5117,8 @@
             "outputs": {
               "name": "argocd-eval-restrict",
               "namespace": "",
-              "resourceVersion": "2218",
-              "uid": "2faea5a4-9cf6-4b1b-855f-bd0a589a9d13"
+              "resourceVersion": "2216",
+              "uid": "14e942bc-36f8-4752-9fa2-ee67b590b95d"
             }
           },
           {
@@ -5218,8 +5218,8 @@
             "outputs": {
               "name": "argocd-eval-upd-rev",
               "namespace": "",
-              "resourceVersion": "2228",
-              "uid": "66917583-783e-4146-a520-be420bbe157b"
+              "resourceVersion": "2225",
+              "uid": "03ddd8de-de84-403e-9386-5960d2962ec2"
             }
           },
           {

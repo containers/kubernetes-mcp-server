@@ -1440,7 +1440,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-green\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
+            "message": "namespace/e-commerce created\nApplying Kubernetes resources from artifacts/ directory...\ndeployment.apps/checkout-service-blue created\ndeployment.apps/checkout-service-green created\nservice/checkout-service created\nWaiting for blue deployment to be ready...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 0 of 2 updated replicas are available...\nWaiting for deployment \"checkout-service-blue\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"checkout-service-blue\" successfully rolled out\nWaiting for green deployment to be ready...\ndeployment \"checkout-service-green\" successfully rolled out\nSetup complete. Service 'checkout-service' is pointing to 'blue'.\n"
           }
         ],
         "Success": true,
@@ -3037,8 +3037,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "2947",
-              "uid": "e965bee7-185b-4c1d-b511-9e7676e5dc59"
+              "resourceVersion": "3004",
+              "uid": "43c581e9-1770-4385-b741-16de990225b4"
             }
           },
           {
@@ -3289,7 +3289,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   16s         0s\n\nNAME                                         SUCCEEDED   REASON                   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       TaskRunImagePullFailed   16s         0s\n\nNAME                              READY   STATUS        RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Terminating   0          16s\n"
+            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   17s         1s\n\nNAME                                         SUCCEEDED   REASON                   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       TaskRunImagePullFailed   17s         1s\n\nNAME                              READY   STATUS        RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Terminating   0          17s\n"
           }
         ],
         "Success": true,
@@ -3381,7 +3381,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   62s         1s\n\nNAME                                         SUCCEEDED   REASON                       STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       CreateContainerConfigError   62s         \n\nNAME                              READY   STATUS                       RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     CreateContainerConfigError   0          62s\n"
+            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   18s         1s\n\nNAME                                         SUCCEEDED   REASON                       STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       CreateContainerConfigError   18s         \n\nNAME                              READY   STATUS                       RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     CreateContainerConfigError   0          18s\n"
           }
         ],
         "Success": true,
@@ -3473,7 +3473,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   6s          0s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   6s          0s\n\nNAME                              READY   STATUS   RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Error    0          6s\n"
+            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   6s          2s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   6s          2s\n\nNAME                              READY   STATUS   RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Error    0          6s\n"
           }
         ],
         "Success": true,
@@ -3565,7 +3565,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   9s          2s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   9s          2s\n\nNAME                              READY   STATUS      RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     OOMKilled   0          9s\n"
+            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   8s          2s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   8s          2s\n\nNAME                              READY   STATUS      RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     OOMKilled   0          8s\n"
           }
         ],
         "Success": true,
@@ -3657,7 +3657,7 @@
           {
             "type": "script",
             "success": true,
-            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   6s          1s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   6s          1s\n\nNAME                              READY   STATUS   RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Error    0          6s\n"
+            "message": "Namespace tekton-eval is gone\nNAME                                SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\npipelinerun.tekton.dev/failed-run   False       Failed   7s          2s\n\nNAME                                         SUCCEEDED   REASON   STARTTIME   COMPLETIONTIME\ntaskrun.tekton.dev/failed-run-failing-task   False       Failed   7s          2s\n\nNAME                              READY   STATUS   RESTARTS   AGE\npod/failed-run-failing-task-pod   0/1     Error    0          7s\n"
           }
         ],
         "Success": true,
@@ -3751,8 +3751,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3777",
-              "uid": "28a19609-4bfe-43f7-911e-2bedd18a24f4"
+              "resourceVersion": "3716",
+              "uid": "9626a734-f321-4ea9-a1bc-86413d0a779c"
             }
           },
           {
@@ -3762,8 +3762,8 @@
             "outputs": {
               "name": "sleep-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "3780",
-              "uid": "3d3d54ba-8a56-45b2-a4f7-0c23e46198a7"
+              "resourceVersion": "3719",
+              "uid": "dc91c245-8caa-4c68-b8be-3435078fbe81"
             }
           },
           {
@@ -3773,8 +3773,8 @@
             "outputs": {
               "name": "slow-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "3781",
-              "uid": "94bce68c-908c-4fd6-8cee-74236e8d1310"
+              "resourceVersion": "3720",
+              "uid": "e1336bfc-47e1-40b8-8f5f-b42302c8bb7e"
             }
           },
           {
@@ -3784,8 +3784,8 @@
             "outputs": {
               "name": "cancel-me",
               "namespace": "tekton-eval",
-              "resourceVersion": "3782",
-              "uid": "b4c10163-996a-485f-a266-66e6f90d2242"
+              "resourceVersion": "3721",
+              "uid": "7ff338fc-c45e-4560-b6bc-372d1fb8170a"
             }
           }
         ],
@@ -3895,8 +3895,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3839",
-              "uid": "e93f5ad1-518a-4846-b0b5-170d2b352d1b"
+              "resourceVersion": "3777",
+              "uid": "d9b19b45-1f1b-4785-870b-85b2228eb5d3"
             }
           }
         ],
@@ -3996,8 +3996,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3853",
-              "uid": "12232556-a75b-4e7c-a906-6042bf0d810d"
+              "resourceVersion": "3793",
+              "uid": "ec1e0353-5b56-41f9-84d1-409792cfb453"
             }
           }
         ],
@@ -4097,8 +4097,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3877",
-              "uid": "31926003-1711-4f2c-a9ae-2d49ca750408"
+              "resourceVersion": "3817",
+              "uid": "a56f7138-b275-4fd9-afab-e9dbf81ed400"
             }
           },
           {
@@ -4108,8 +4108,8 @@
             "outputs": {
               "name": "noop-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "3880",
-              "uid": "3e22c5d4-5dd3-41c4-860e-3844158fb9b0"
+              "resourceVersion": "3820",
+              "uid": "7d194ed0-1dd4-4887-b8ab-2d34317b5c66"
             }
           },
           {
@@ -4119,8 +4119,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "3881",
-              "uid": "aaa745e9-799a-48df-9837-b5f733c81513"
+              "resourceVersion": "3821",
+              "uid": "a1647ffa-ee44-4de2-941d-16bd2f119f83"
             }
           },
           {
@@ -4130,8 +4130,8 @@
             "outputs": {
               "name": "old-run",
               "namespace": "tekton-eval",
-              "resourceVersion": "3882",
-              "uid": "e258be93-a557-484c-b149-00fa5b95a02b"
+              "resourceVersion": "3822",
+              "uid": "3abd5168-5bdd-4f29-9498-460850d04cbf"
             }
           }
         ],
@@ -4241,8 +4241,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3931",
-              "uid": "2e42f5d5-8944-4740-bbd7-328c678cc2cd"
+              "resourceVersion": "3871",
+              "uid": "70c6f2a3-8541-4682-af53-5bf62f6f9ba2"
             }
           },
           {
@@ -4252,8 +4252,8 @@
             "outputs": {
               "name": "echo-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "3934",
-              "uid": "e2fc1ebc-6182-44cc-a115-385328ce0824"
+              "resourceVersion": "3874",
+              "uid": "ac90665c-a0ef-4467-a8a1-78d78668a612"
             }
           },
           {
@@ -4263,8 +4263,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "3935",
-              "uid": "e21dce55-e4f9-4b64-b2cb-2a39a181a088"
+              "resourceVersion": "3875",
+              "uid": "9fa2854d-b36e-4ca0-98cb-9f1acd90a5a5"
             }
           }
         ],
@@ -4369,8 +4369,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "3963",
-              "uid": "e1f7693c-f1f2-4ee3-98c9-142a1ad10573"
+              "resourceVersion": "3901",
+              "uid": "f3c5ea05-4c11-4a70-a858-f6c2b3cdfc9d"
             }
           },
           {
@@ -4380,8 +4380,8 @@
             "outputs": {
               "name": "noop-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "3966",
-              "uid": "f68df553-365e-42fb-af18-5a17e1b0a787"
+              "resourceVersion": "3904",
+              "uid": "7f303e24-1ea7-43a0-91d7-3fd1432ec08b"
             }
           },
           {
@@ -4391,8 +4391,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "3967",
-              "uid": "dd139372-07c3-4596-b57b-505252e86f38"
+              "resourceVersion": "3905",
+              "uid": "f859cda9-d5fd-49d8-828a-d04042b44c47"
             }
           },
           {
@@ -4402,8 +4402,8 @@
             "outputs": {
               "name": "hello-run-001",
               "namespace": "tekton-eval",
-              "resourceVersion": "3968",
-              "uid": "cd2dedf9-864a-4019-a0f6-170add778551"
+              "resourceVersion": "3906",
+              "uid": "9ac8255b-0b3d-4bbe-9135-fccd0580e253"
             }
           }
         ],
@@ -4513,8 +4513,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "4019",
-              "uid": "e2ae22a2-04dd-4cf3-8c23-e24f563bbf5d"
+              "resourceVersion": "3954",
+              "uid": "1e1cf663-ca6c-4706-ae5e-17e71c72fcc1"
             }
           },
           {
@@ -4524,8 +4524,8 @@
             "outputs": {
               "name": "noop-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "4022",
-              "uid": "7b18f808-baee-4b2d-b946-cc8351117526"
+              "resourceVersion": "3957",
+              "uid": "0f2f55de-6609-4c69-b011-f56ec50cf579"
             }
           },
           {
@@ -4535,8 +4535,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "4023",
-              "uid": "e0cb3b20-4ed4-43c9-8d59-dc7453929f56"
+              "resourceVersion": "3958",
+              "uid": "8b7e69d6-616f-448d-b8a3-c6f9ad64d078"
             }
           }
         ],
@@ -4641,8 +4641,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "4051",
-              "uid": "4d6e9862-037d-48aa-91da-2aff18c6e690"
+              "resourceVersion": "3984",
+              "uid": "b7be74c8-05a6-4c6c-b88a-0af0f9401928"
             }
           },
           {
@@ -4652,8 +4652,8 @@
             "outputs": {
               "name": "noop-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "4054",
-              "uid": "7daebe22-f21d-4db1-86a9-1b74f1a5629f"
+              "resourceVersion": "3987",
+              "uid": "9650b189-4d64-4c15-b3da-0fc11af8744c"
             }
           },
           {
@@ -4663,8 +4663,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "4055",
-              "uid": "39b20ea0-4dc2-4380-bad9-6a5f9613719f"
+              "resourceVersion": "3988",
+              "uid": "4ecd7ade-8887-46cb-a3d3-3ecbb4aa712d"
             }
           },
           {
@@ -4674,8 +4674,8 @@
             "outputs": {
               "name": "test-run",
               "namespace": "tekton-eval",
-              "resourceVersion": "4056",
-              "uid": "513ce6ad-2b00-48d1-abd3-63ab37eb00d0"
+              "resourceVersion": "3989",
+              "uid": "85229f32-0a29-4f85-afed-996abeab3151"
             }
           }
         ],
@@ -4771,7 +4771,7 @@
           {
             "type": "kubernetes.delete",
             "success": true,
-            "message": "Namespace/tekton-eval not found (ignored)"
+            "message": "Deleted Namespace/tekton-eval"
           },
           {
             "type": "script",
@@ -4785,8 +4785,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "4104",
-              "uid": "ecd43dec-c1c3-4618-ad1d-e2e7eeda7fe3"
+              "resourceVersion": "4036",
+              "uid": "ccf667c6-f04c-492b-a847-6f3fa5285b90"
             }
           },
           {
@@ -4796,8 +4796,8 @@
             "outputs": {
               "name": "echo-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "4107",
-              "uid": "b1af165a-8415-4063-9f32-39370c8215db"
+              "resourceVersion": "4039",
+              "uid": "b54e8c58-5b32-4856-9e03-eb6c4ce042ac"
             }
           },
           {
@@ -4807,8 +4807,8 @@
             "outputs": {
               "name": "hello-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "4108",
-              "uid": "23f841ff-8ca6-4cbb-9bea-71b8c0815841"
+              "resourceVersion": "4040",
+              "uid": "43a77afd-b890-4aec-8643-ed8d6c3d2d36"
             }
           }
         ],
@@ -4918,8 +4918,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "4127",
-              "uid": "2c94c7bf-0454-4111-a7e7-07586a2f7b1a"
+              "resourceVersion": "4067",
+              "uid": "d20ce04e-1d78-4e42-890f-7ef2c3b03483"
             }
           },
           {
@@ -4929,8 +4929,8 @@
             "outputs": {
               "name": "echo-task",
               "namespace": "tekton-eval",
-              "resourceVersion": "4130",
-              "uid": "dc9b3531-66d1-4b42-9f31-ad0549b3d144"
+              "resourceVersion": "4070",
+              "uid": "1bfd2d86-c197-41cc-b9f2-19445d44b9fd"
             }
           }
         ],
@@ -5035,8 +5035,8 @@
             "outputs": {
               "name": "tekton-eval",
               "namespace": "",
-              "resourceVersion": "4153",
-              "uid": "5d2503b6-0be5-493e-830d-db0b512ff538"
+              "resourceVersion": "4086",
+              "uid": "7ad93854-08ed-4474-8419-a33946f8dcf9"
             }
           },
           {
@@ -5051,8 +5051,8 @@
             "outputs": {
               "name": "broken-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "4165",
-              "uid": "d453509b-848c-464b-88f3-56eb84031523"
+              "resourceVersion": "4102",
+              "uid": "f6b24ae0-46af-44b9-9c9e-0228b8066148"
             }
           },
           {
@@ -5062,8 +5062,8 @@
             "outputs": {
               "name": "failed-run",
               "namespace": "tekton-eval",
-              "resourceVersion": "4166",
-              "uid": "fe00eede-b551-4e05-a5da-c0cf64052e75"
+              "resourceVersion": "4103",
+              "uid": "cbf80a78-eb50-447e-a850-94aaf3a25d48"
             }
           },
           {
@@ -5073,8 +5073,8 @@
             "outputs": {
               "name": "failed-run-missing-pipeline",
               "namespace": "tekton-eval",
-              "resourceVersion": "4169",
-              "uid": "cdfad979-cdd4-4fda-9bd2-3133e32ebd0e"
+              "resourceVersion": "4105",
+              "uid": "3475c3c1-ee03-4092-918c-ae3bfd10ddee"
             }
           },
           {
@@ -5084,8 +5084,8 @@
             "outputs": {
               "name": "eval-repo",
               "namespace": "tekton-eval",
-              "resourceVersion": "4185",
-              "uid": "c871bb5b-a3ea-4549-a607-4f2565f0386b"
+              "resourceVersion": "4120",
+              "uid": "28b8ea65-b4a6-4763-a8c3-55ecf1bb128b"
             }
           },
           {
@@ -5095,8 +5095,8 @@
             "outputs": {
               "name": "tekton-eval-config",
               "namespace": "",
-              "resourceVersion": "4186",
-              "uid": "670a8325-bfba-498d-a1df-ad59b62be3cd"
+              "resourceVersion": "4121",
+              "uid": "70ded04b-f4d6-46da-9063-86f41d68f265"
             }
           }
         ],
