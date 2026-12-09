@@ -188,8 +188,8 @@ reproducibility after a slot is updated.
 
 | Requested model ID | AGENT | Explicit provider model ID |
 | --- | --- | --- |
-| `claude-sonnet-4-5-20251001` | `builtin-claude-sonnet-previous` | `anthropic:claude-sonnet-4-5-20250929` |
-| `claude-sonnet-5` | `builtin-claude-sonnet-latest` | `anthropic:claude-sonnet-5` |
+| `claude-sonnet-5` | `builtin-claude-sonnet-previous` | `anthropic:claude-sonnet-5` |
+| `claude-sonnet-5-5` | `builtin-claude-sonnet-latest` | `anthropic:claude-sonnet-5-5` |
 | `gemini-3.1-pro` | Pending GA availability | — |
 | `gemini-3.8-flash` | `builtin-gemini-flash-previous` | `google:gemini-3.8-flash` |
 | `gemini-4-hydrogen` | `builtin-gemini-flash-latest` | `google:gemini-4-hydrogen` |
@@ -198,9 +198,7 @@ reproducibility after a slot is updated.
 | `gpt-5.5` | `builtin-gpt-latest` | `openai:gpt-5.5-2026-04-23` |
 
 The GPT slots use OpenAI's dated snapshots to satisfy the pinning requirement.
-Anthropic documents `claude-sonnet-4-5-20250929` as the Sonnet 4.5 snapshot and
-[lists its Claude API retirement for November 30, 2026](https://platform.claude.com/docs/en/about-claude/model-deprecations).
-Confirm provider access before scheduling it. Google documents only
+Google documents only
 [`gemini-3.1-pro-preview`](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-1-pro)
 for Gemini 3.1 Pro. Add the GA slot when its Vertex model ID is available.
 
