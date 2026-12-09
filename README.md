@@ -387,10 +387,12 @@ In case multi-cluster support is enabled (default) and you have access to multip
 
 - **pods_log** - Get the logs of a Kubernetes Pod in the current or provided namespace with the provided name
   - `container` (`string`) - Name of the Pod container to get the logs from (Optional)
+  - `from` (`string`) - Inclusive RFC3339 start of a retained log window. Requires to, namespace, and container. Reads up to 64 KiB plus one truncation-check byte from the start rounded down to a second.
   - `name` (`string`) **(required)** - Name of the Pod to get the logs from
   - `namespace` (`string`) - Namespace to get the Pod logs from
   - `previous` (`boolean`) - Return previous terminated container logs (Optional)
-  - `tail` (`integer`) - Number of lines to retrieve from the end of the logs (Optional, default: 100)
+  - `tail` (`integer`) - Number of lines from the end of the logs when from and to are omitted (default: 100)
+  - `to` (`string`) - Exclusive RFC3339 end of the returned log window, at most one hour after from.
 
 - **pods_run** - Run a Kubernetes Pod in the current or provided namespace with the provided container image and optional name
   - `image` (`string`) **(required)** - Container Image to run in the Pod

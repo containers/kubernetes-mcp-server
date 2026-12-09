@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
+	"time"
 
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -16,6 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/rand"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/metrics/pkg/apis/metrics"
 	metricsv1beta1api "k8s.io/metrics/pkg/apis/metrics/v1beta1"
@@ -176,6 +179,71 @@ func (c *Core) PodsLogLimited(ctx context.Context, namespace, name, container st
 		return "", err
 	}
 	return string(raw), nil
+}
+
+// PodsLogWindow returns retained log records in [from, to), within a fixed read budget.
+func (c *Core) PodsLogWindow(ctx context.Context, namespace, name, container string, previous bool, from, to time.Time) (string, error) {
+	const maxBytes = 64 << 10
+	if len(validation.IsDNS1123Label(namespace)) != 0 ||
+		len(validation.IsDNS1123Subdomain(name)) != 0 ||
+		len(validation.IsDNS1123Label(container)) != 0 {
+		return "", errors.New("a valid namespace, pod name, and container are required for a log window")
+	}
+	if !from.Before(to) || to.Sub(from) > time.Hour {
+		return "", errors.New("log window must be positive and at most one hour")
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	// Kubernetes 1.23 forwards sinceTime to the kubelet at whole-second precision.
+	// Filter both exact bounds below; records before from can consume the read budget.
+	since := metav1.NewTime(from.Truncate(time.Second))
+	stream, err := c.CoreV1().Pods(namespace).GetLogs(name, &v1.PodLogOptions{
+		Container:  container,
+		Previous:   previous,
+		Timestamps: true,
+		SinceTime:  &since,
+		LimitBytes: ptr.To(int64(maxBytes + 1)),
+	}).Stream(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = stream.Close() }()
+
+	raw, err := ReadLimited(stream, maxBytes)
+	truncated := IsResponseTooLarge(err)
+	if err != nil && !truncated {
+		return "", err
+	}
+	// A byte cap can cut a line. At clean EOF a final record may lack a newline.
+	if truncated && len(raw) > 0 && raw[len(raw)-1] != '\n' {
+		raw = raw[:bytes.LastIndexByte(raw, '\n')+1]
+	}
+
+	header := "[coverage: retained pod logs only; completeness not guaranteed]\n"
+	if truncated {
+		header += "[truncated: log read byte limit]\n"
+	}
+	limit := api.ResultLimit(ctx)
+	if limit > 0 && int64(len(header)) > limit {
+		return api.ResultTruncationNotice, nil
+	}
+	var result strings.Builder
+	result.WriteString(header)
+	for line := range bytes.Lines(raw) {
+		stamp, _, found := bytes.Cut(line, []byte{' '})
+		t, err := time.Parse(time.RFC3339Nano, string(stamp))
+		if !found || err != nil {
+			return "", errors.New("Kubernetes returned a log record without a valid timestamp")
+		}
+		if !t.Before(from) && t.Before(to) {
+			if limit > 0 && int64(result.Len()+len(line)) > limit {
+				return result.String() + api.ResultTruncationNotice, nil
+			}
+			result.Write(line)
+		}
+	}
+	return result.String(), nil
 }
 
 func (c *Core) PodsRun(ctx context.Context, namespace, name, image string, port int32) ([]*unstructured.Unstructured, error) {
