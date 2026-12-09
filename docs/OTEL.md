@@ -466,6 +466,8 @@ metrics:
 
 **Note**: The `/metrics` endpoint is only available in HTTP mode.
 
+With `metrics_port` set, `/metrics` is served on that port instead. If the MCP port is bound to loopback (for example behind an auth proxy sidecar), set `metrics_bind_address` so Prometheus can still reach the metrics port; see [`metrics_bind_address`](configuration.md).
+
 ## Troubleshooting
 
 ### Tracing not working?

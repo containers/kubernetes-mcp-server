@@ -886,6 +886,34 @@ func (s *ValidateSuite) TestMetricsPort() {
 	}
 }
 
+func (s *ValidateSuite) TestMetricsBindAddress() {
+	cases := []struct {
+		name               string
+		metricsPort        string
+		metricsBindAddress string
+		wantErr            string
+	}{
+		{"metrics_bind_address without metrics_port is rejected", "", "127.0.0.1", "metrics_bind_address requires metrics_port"},
+		{"metrics_bind_address with metrics_port is accepted", "9090", "0.0.0.0", ""},
+		{"metrics_port without metrics_bind_address is accepted", "9090", "", ""},
+	}
+	for _, tc := range cases {
+		s.Run(tc.name, func() {
+			cfg := s.validConfig()
+			cfg.Port.SetForTest("8080")
+			cfg.MetricsPort.SetForTest(tc.metricsPort)
+			cfg.MetricsBindAddress.SetForTest(tc.metricsBindAddress)
+			err := cfg.Validate(s.T().Context())
+			if tc.wantErr == "" {
+				s.NoError(err)
+				return
+			}
+			s.Require().Error(err)
+			s.Contains(err.Error(), tc.wantErr)
+		})
+	}
+}
+
 func TestValidate(t *testing.T) {
 	suite.Run(t, new(ValidateSuite))
 }

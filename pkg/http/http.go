@@ -55,6 +55,11 @@ var (
 	infraPathsMetricsTogether = []string{healthEndpoint, metricsEndpoint, statsEndpoint}
 )
 
+// isAllInterfaces reports whether a bind address listens on every interface.
+func isAllInterfaces(bindAddress string) bool {
+	return bindAddress == "0.0.0.0" || bindAddress == "::"
+}
+
 func infraPaths(metricsOnSeparatePort bool) []string {
 	if metricsOnSeparatePort {
 		return infraPathsMetricsSeparate
@@ -192,6 +197,11 @@ func Serve(ctx context.Context, mcpServer *mcp.Server, cfgState *config.ConfigSt
 		mux.Handle(metricsEndpoint, mcpServer.GetMetrics().PrometheusHandler())
 	}
 
+	metricsBindAddress := staticConfig.MetricsBindAddress.Get()
+	if metricsBindAddress == "" {
+		metricsBindAddress = staticConfig.BindAddress.Get()
+	}
+
 	var metricsServer *http.Server
 	if metricsOnSeparatePort {
 		metricsMux := http.NewServeMux()
@@ -201,7 +211,7 @@ func Serve(ctx context.Context, mcpServer *mcp.Server, cfgState *config.ConfigSt
 		metricsMux.HandleFunc(statsEndpoint, statsHandler(mcpServer))
 		metricsMux.Handle(metricsEndpoint, mcpServer.GetMetrics().PrometheusHandler())
 		metricsServer = &http.Server{
-			Addr:              net.JoinHostPort(staticConfig.BindAddress.Get(), staticConfig.MetricsPort.Get()),
+			Addr:              net.JoinHostPort(metricsBindAddress, staticConfig.MetricsPort.Get()),
 			Handler:           metricsMux,
 			ReadHeaderTimeout: staticConfig.HTTP.ReadHeaderTimeout.Get(),
 			BaseContext:       func(_ net.Listener) context.Context { return ctx },
@@ -223,7 +233,7 @@ func Serve(ctx context.Context, mcpServer *mcp.Server, cfgState *config.ConfigSt
 	signal.Notify(sigHupChan, syscall.SIGHUP)
 	defer signal.Stop(sigHupChan)
 
-	listeningOnAllInterfaces := staticConfig.BindAddress.Get() == "0.0.0.0" || staticConfig.BindAddress.Get() == "::"
+	listeningOnAllInterfaces := isAllInterfaces(staticConfig.BindAddress.Get())
 	if listeningOnAllInterfaces && staticConfig.TLSCert.Get() == "" && !staticConfig.RequireOAuth.Get() {
 		klogutil.LogWarn(logger,
 			"HTTP server is listening on all interfaces without TLS or authentication, "+
@@ -234,12 +244,12 @@ func Serve(ctx context.Context, mcpServer *mcp.Server, cfgState *config.ConfigSt
 	// The metrics server never uses TLS or OAuth, so the branch above is not
 	// sufficient: TLS/OAuth on the main server would otherwise suppress the
 	// warning while /metrics and /stats remain exposed on all interfaces.
-	if listeningOnAllInterfaces && metricsOnSeparatePort {
+	if metricsOnSeparatePort && isAllInterfaces(metricsBindAddress) {
 		klogutil.LogWarn(logger,
 			"Metrics server is listening on all interfaces without TLS or authentication, "+
 				"exposing /metrics and /stats; TLS and OAuth on the main server do not apply. "+
-				"Consider setting bind_address to 127.0.0.1 or restricting access with a network policy",
-			klogutil.Field("bind_address", staticConfig.BindAddress.Get()),
+				"Consider setting metrics_bind_address to 127.0.0.1 or restricting access with a network policy",
+			klogutil.Field("metrics_bind_address", metricsBindAddress),
 			klogutil.Field("metrics_port", staticConfig.MetricsPort.Get()),
 		)
 	}
