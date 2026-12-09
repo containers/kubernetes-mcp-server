@@ -85,6 +85,21 @@ tidy: ## Tidy up the go modules
 golangci-lint:
 	@[ "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" = "$(patsubst v%,%,$(GOLANGCI_LINT_VERSION))" ] || { \
 		set -e ;\
+		case "$$(uname -s)" in \
+			MINGW*|MSYS*|CYGWIN*) \
+				if ! command -v unzip >/dev/null 2>&1; then \
+					shim_dir=$$(mktemp -d); \
+					trap 'rm -rf -- "$$shim_dir"' 0; \
+					win_root=$$(cygpath -u "$${SYSTEMROOT:-$${SystemRoot:?SystemRoot is not set}}"); \
+					WINDOWS_TAR="$$win_root/System32/tar.exe"; \
+					"$$WINDOWS_TAR" --version >/dev/null; \
+					printf '%s\n' '#!/bin/sh' '[ "$$#" -eq 1 ] || exit 2' \
+						'exec "$$WINDOWS_TAR" -xf "$$1"' > "$$shim_dir/unzip"; \
+					chmod +x "$$shim_dir/unzip"; \
+					PATH="$$shim_dir:$$PATH"; \
+					export PATH WINDOWS_TAR; \
+				fi ;; \
+		esac; \
 		curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(shell dirname $(GOLANGCI_LINT)) $(GOLANGCI_LINT_VERSION) ;\
 	}
 
