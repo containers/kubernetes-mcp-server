@@ -3,4 +3,4 @@ metadata:
   name: claude-sonnet-latest-agent
 builtin:
   type: llm-agent
-  model: anthropic:claude-sonnet-5
+  model: anthropic:claude-sonnet-5-5
