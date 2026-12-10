@@ -130,7 +130,9 @@ Each container accepts any valid Kubernetes container field including `image`, `
 
 ### Metrics
 
-`metrics.serviceMonitor.enabled` creates a ClusterIP Service named `<fullname>-metrics` and scrapes `/metrics` through it. It is separate from the application Service, so `service.type: LoadBalancer` or `NodePort` never exposes the metrics endpoint. Its `metrics` port targets the container's `http` port, or the separate metrics server when `config.metrics_port` is set.
+`metrics.serviceMonitor.enabled` creates a ClusterIP Service named `<fullname>-metrics` and scrapes `/metrics` through it. This Service remains ClusterIP regardless of the application Service's `service.type`. Its `metrics` port targets the container's `http` port, or the separate metrics server when `config.metrics_port` is set.
+
+Without `config.metrics_port`, `/metrics` remains on the application listener and is also reachable through the application Service when it targets that listener. Set `config.metrics_port` to move metrics off the application listener; the chart exposes that dedicated port through the ClusterIP metrics Service rather than adding it to the application Service.
 
 The metrics Service doesn't go through `service.targetPort`, so a proxy sidecar isn't in the scrape path. When the server sits behind such a proxy with `bind_address` on loopback, set `config.metrics_port` and `config.metrics_bind_address` so the separate metrics server stays reachable; it never serves TLS, so the ServiceMonitor scrapes it over plain HTTP. A sidecar's own metrics can be exposed with `metrics.service.extraPorts` and scraped with `metrics.serviceMonitor.extraEndpoints`:
 
