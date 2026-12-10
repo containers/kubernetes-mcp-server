@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
 )
 
@@ -25,7 +26,13 @@ func (t *Toolset) GetDescription() string {
 }
 
 // GetTools returns all tools provided by this toolset.
-func (t *Toolset) GetTools(_ context.Context, toolsetContext api.ToolsetContext) []api.ServerTool {
+func (t *Toolset) GetTools(ctx context.Context, toolsetContext api.ToolsetContext) []api.ServerTool {
+	if toolsetContext.Config != nil {
+		cfg := getToolsetConfig(api.ToolHandlerParams{Context: ctx, Config: toolsetContext.Config})
+		if cfg.TempoURL == "" && !cfg.UseRoute && cfg.Resolver == nil {
+			toolcfg.WarnWildcardQueries(ctx, ToolsetName, cfg.AllowedNamespaces)
+		}
+	}
 	return []api.ServerTool{
 		initListInstances(toolsetContext.Inspector),
 		initGetTraceByID(toolsetContext.Inspector),
