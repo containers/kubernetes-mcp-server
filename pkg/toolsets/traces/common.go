@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -60,12 +59,7 @@ func getTempoClient(params api.ToolHandlerParams) (tempoclient.Loader, error) {
 	}
 
 	tls := strings.HasPrefix(url, "https://")
-	var rt http.RoundTripper
-	if cfg.TempoURL == "" && toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) {
-		rt, err = auth.BuildAnonymousRoundTripper(params.Context, params.Config, params.RESTConfig(), tls, cfg.Insecure)
-	} else {
-		rt, err = auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
-	}
+	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create round tripper: %w", err)
 	}

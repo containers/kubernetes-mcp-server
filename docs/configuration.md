@@ -627,9 +627,10 @@ allowed_namespaces = ["tracing"]
 
 Instance listing stays cluster-wide regardless of this setting. Loki and Tempo
 default to `allowed_namespaces = ["*"]` when omitted or empty. The wildcard
-allows queries in any namespace without forwarding Kubernetes credentials. To
-query a gateway that requires a bearer token, set `allowed_namespaces` to
-explicit namespace names or configure `loki_url` or `tempo_url`.
+allows discovery in any namespace. Backend authentication remains controlled
+by `auth_mode`; the configured bearer token is sent to the selected backend
+when available. Set `allowed_namespaces` to explicit namespace names to limit
+which discovered backends can receive queries.
 
 Leave `use_route` off to query a discovered instance over Service DNS. To query
 through an OpenShift Route, set `loki_url` or `tempo_url` to the trusted HTTPS

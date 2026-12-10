@@ -3,7 +3,6 @@ package logs
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -218,12 +217,7 @@ func getLokiClient(params api.ToolHandlerParams) (loki.Loader, error) {
 	tenant := api.WrapParams(params).OptionalString("tenant", "")
 
 	tls := strings.HasPrefix(url, "https://")
-	var rt http.RoundTripper
-	if cfg.LokiURL == "" && toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) {
-		rt, err = auth.BuildAnonymousRoundTripper(params.Context, params.Config, params.RESTConfig(), tls, cfg.Insecure)
-	} else {
-		rt, err = auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
-	}
+	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create round tripper: %w", err)
 	}

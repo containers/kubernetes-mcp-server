@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-// AllNamespaces is the wildcard for querying any namespace without credentials.
+// AllNamespaces is the wildcard for querying instances in any namespace.
 const AllNamespaces = "*"
 
 // AllowsAllNamespaces reports whether discovery queries can use any namespace.
@@ -20,7 +20,7 @@ func AllowsAllNamespaces(namespaces []string) bool {
 func WarnWildcardQueries(ctx context.Context, toolset string, namespaces []string) {
 	if AllowsAllNamespaces(namespaces) {
 		klogutil.LogWarn(klogutil.FromContext(ctx),
-			"Wildcard queries can reach tenant-managed gateways without forwarding Kubernetes credentials. Set allowed_namespaces to restrict queries to platform-managed namespaces.",
+			"Wildcard queries can send the configured bearer token to tenant-managed gateways. Set allowed_namespaces to restrict queries to platform-managed namespaces.",
 			klogutil.Field("toolset", toolset))
 	}
 }

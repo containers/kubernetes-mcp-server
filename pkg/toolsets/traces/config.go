@@ -33,7 +33,8 @@ type Config struct {
 	TempoURL string `toml:"tempo_url,omitempty"`
 
 	// AllowedNamespaces limits discovered queries to the named namespaces.
-	// The default, ["*"], permits queries without credentials in any namespace.
+	// The default, ["*"], permits discovery in any namespace. Backend authentication
+	// is still controlled by AuthMode.
 	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
 
 	// UseRoute controls whether to use OpenShift Routes for discovering Tempo endpoints.
