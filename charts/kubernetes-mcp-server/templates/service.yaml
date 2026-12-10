@@ -19,5 +19,8 @@ spec:
       {{- end }}
       protocol: TCP
       name: http
+    {{- with .Values.service.extraPorts }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
   selector:
     {{- include "kubernetes-mcp-server.selectorLabels" . | nindent 4 }}

@@ -1,0 +1,44 @@
+# Test values for the separate metrics port and a proxy sidecar's metrics:
+# config.metrics_port adds a `metrics` container port that the metrics Service
+# targets; metrics.service.extraPorts and metrics.serviceMonitor.extraEndpoints
+# expose and scrape a sidecar's metrics port. The application Service is a
+# LoadBalancer, which must not carry any of the metrics ports.
+
+ingress:
+  host: localhost
+
+config:
+  metrics_port: "9090"
+
+service:
+  type: LoadBalancer
+  targetPort: proxy
+  extraPorts:
+    - name: proxy-grpc
+      port: 8444
+      targetPort: proxy-grpc
+      protocol: TCP
+
+metrics:
+  service:
+    extraPorts:
+      - name: proxy-metrics
+        port: 9901
+        targetPort: proxy-metrics
+        protocol: TCP
+  serviceMonitor:
+    enabled: true
+    extraEndpoints:
+      - port: proxy-metrics
+        path: /stats/prometheus
+
+extraContainers:
+  - name: proxy
+    image: quay.io/prometheus/busybox:latest
+    ports:
+      - name: proxy
+        containerPort: 8443
+      - name: proxy-grpc
+        containerPort: 8444
+      - name: proxy-metrics
+        containerPort: 9901

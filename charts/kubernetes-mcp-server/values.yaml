@@ -130,6 +130,12 @@ service:
   # nodePort:
   # -- Annotations to add to the service
   annotations: {}
+  # -- Additional Service ports, e.g. another port of a proxy sidecar. These follow `service.type`; put metrics ports in `metrics.service.extraPorts`.
+  extraPorts: []
+  # - name: proxy-grpc
+  #   port: 8444
+  #   targetPort: proxy-grpc
+  #   protocol: TCP
 
 # -- This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
 ingress:
@@ -253,6 +259,17 @@ configFilePath: /etc/kubernetes-mcp-server/config.toml
 
 # -- Metrics and monitoring configuration
 metrics:
+  # -- ClusterIP Service that `metrics.serviceMonitor` scrapes, rendered only when the ServiceMonitor is enabled and kept apart from `service` so `service.type` never exposes the metrics endpoints. Its `metrics` port targets `config.metrics_port` when set, otherwise the container's `http` port.
+  service:
+    # -- Annotations to add to the metrics Service
+    annotations: {}
+    # -- Additional metrics Service ports, e.g. a sidecar's metrics port to scrape with `metrics.serviceMonitor.extraEndpoints`
+    extraPorts: []
+    # - name: proxy-metrics
+    #   port: 9901
+    #   targetPort: proxy-metrics
+    #   protocol: TCP
+
   # -- ServiceMonitor configuration for Prometheus Operator monitoring
   serviceMonitor:
     # -- Enable ServiceMonitor for Prometheus scraping
@@ -273,6 +290,10 @@ metrics:
     relabelings: []
     # -- Metric relabeling rules
     metricRelabelings: []
+    # -- Additional ServiceMonitor endpoints, e.g. for a sidecar port listed in `metrics.service.extraPorts`
+    extraEndpoints: []
+    # - port: proxy-metrics
+    #   path: /metrics
 
   # -- PrometheusRule configuration for recording rules
   # Recording rules aggregate high-cardinality metrics for efficient querying

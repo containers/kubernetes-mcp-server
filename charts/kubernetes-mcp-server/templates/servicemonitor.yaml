@@ -13,9 +13,10 @@ metadata:
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- $metricsPort := include "kubernetes-mcp-server.metricsPort" . }}
 spec:
   endpoints:
-    - port: http
+    - port: metrics
       path: /metrics
       honorLabels: true
       {{- with .Values.metrics.serviceMonitor.interval }}
@@ -26,7 +27,8 @@ spec:
       {{- end }}
       {{- if .Values.metrics.serviceMonitor.scheme }}
       scheme: {{ .Values.metrics.serviceMonitor.scheme }}
-      {{- else if .Values.tls.enabled }}
+      {{- else if and .Values.tls.enabled (not $metricsPort) }}
+      {{- /* the separate metrics server never serves TLS */}}
       scheme: https
       {{- end }}
       {{- with .Values.metrics.serviceMonitor.tlsConfig }}
@@ -41,10 +43,14 @@ spec:
       metricRelabelings:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+    {{- with .Values.metrics.serviceMonitor.extraEndpoints }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
   namespaceSelector:
     matchNames:
       - {{ .Release.Namespace }}
   selector:
     matchLabels:
       {{- include "kubernetes-mcp-server.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: metrics
 {{- end }}
