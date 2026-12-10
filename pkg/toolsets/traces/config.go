@@ -32,7 +32,8 @@ type Config struct {
 	// When set, it is used directly instead of discovering Tempo instances via Kubernetes.
 	TempoURL string `toml:"tempo_url,omitempty"`
 
-	// AllowedNamespaces identifies platform-controlled namespaces for discovered queries.
+	// AllowedNamespaces limits discovered queries to the named namespaces.
+	// The default, ["*"], permits queries without credentials in any namespace.
 	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
 
 	// UseRoute controls whether to use OpenShift Routes for discovering Tempo endpoints.
@@ -54,9 +55,7 @@ type Config struct {
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
 
-var defaultConfig = &Config{
-	UseRoute: false,
-}
+var defaultConfig = &Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
 
 func (c *Config) Validate() error {
 	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
@@ -89,7 +88,7 @@ func (c *Config) applyUseRouteResolver() {
 }
 
 func tempoToolsetParser(_ context.Context, primitive toml.Primitive, md toml.MetaData) (serverconfig.ExtendedConfig, error) {
-	var cfg Config
+	cfg := Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
 	if err := md.PrimitiveDecode(primitive, &cfg); err != nil {
 		return nil, err
 	}

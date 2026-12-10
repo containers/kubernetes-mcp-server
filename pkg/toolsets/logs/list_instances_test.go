@@ -145,4 +145,16 @@ func TestLokiDiscoveryAndQueryNamespaces(t *testing.T) {
 		require.ErrorContains(t, result.Error, "not in allowed_namespaces")
 		require.Empty(t, k8sClient.Actions())
 	})
+
+	t.Run("query without an allowlist looks up the instance in the requested namespace", func(t *testing.T) {
+		k8sClient.ClearActions()
+		result, err := labelNamesHandler(newTestParams(t, nil, k8sClient, map[string]any{
+			"lokiNamespace": "custom-project",
+			"lokiName":      "logs",
+		}))
+		require.NoError(t, err)
+		require.ErrorContains(t, result.Error, "not found")
+		require.Len(t, k8sClient.Actions(), 1)
+		require.Equal(t, "custom-project", k8sClient.Actions()[0].GetNamespace())
+	})
 }

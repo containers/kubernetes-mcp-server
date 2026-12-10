@@ -625,10 +625,14 @@ allowed_namespaces = ["openshift-logging"]
 allowed_namespaces = ["tracing"]
 ```
 
-Instance listing stays cluster-wide regardless of this setting. An empty list
-requires an explicit backend URL for queries. Queries against discovered
-instances use Service DNS in the selected namespace. For Route access, set
-`loki_url` or `tempo_url` to the HTTPS endpoint. The `use_route` option still
+Instance listing stays cluster-wide regardless of this setting. Loki and Tempo
+default to `allowed_namespaces = ["*"]` when omitted or empty. The wildcard
+allows queries in any namespace without forwarding Kubernetes credentials. To
+query a gateway that requires a bearer token, set `allowed_namespaces` to
+explicit namespace names or configure `loki_url` or `tempo_url`.
+
+Queries against discovered instances use Service DNS in the selected namespace.
+For Route access, set `loki_url` or `tempo_url` to the HTTPS endpoint. The `use_route` option still
 applies to instance listing. Backend URLs must point directly to the endpoint
 because Loki and Tempo requests do not follow redirects.
 

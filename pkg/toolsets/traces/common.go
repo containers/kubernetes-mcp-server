@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/instrumentation"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/traces/discovery"
 	tempoclient "github.com/containers/kubernetes-mcp-server/pkg/obs/traces/tempo"
 )
@@ -58,7 +60,12 @@ func getTempoClient(params api.ToolHandlerParams) (tempoclient.Loader, error) {
 	}
 
 	tls := strings.HasPrefix(url, "https://")
-	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	var rt http.RoundTripper
+	if cfg.TempoURL == "" && toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) {
+		rt, err = auth.BuildAnonymousRoundTripper(params.Context, params.Config, params.RESTConfig(), tls, cfg.Insecure)
+	} else {
+		rt, err = auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create round tripper: %w", err)
 	}
@@ -92,7 +99,7 @@ func resolveTempoURL(params api.ToolHandlerParams) (string, error) {
 		return "", errors.New("tempoName parameter must not be empty")
 	}
 
-	if !slices.Contains(cfg.AllowedNamespaces, namespace) {
+	if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
 		return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Tempo queries (set allowed_namespaces or tempo_url)", namespace)
 	}
 	if cfg.Resolver != nil || cfg.UseRoute {

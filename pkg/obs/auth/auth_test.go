@@ -394,3 +394,26 @@ func TestHTTPClientWithoutRedirects(t *testing.T) {
 		t.Fatalf("expected redirect to be denied, got %v", err)
 	}
 }
+
+func TestAnonymousRoundTripperUsesTLSWithoutCredentials(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	restConfig := &rest.Config{BearerToken: "test-config-token", TLSClientConfig: rest.TLSClientConfig{CAData: ca}}
+	ctx := context.WithValue(t.Context(), kubernetes.OAuthAuthorizationHeader, "Bearer test-caller-token")
+
+	rt, err := BuildAnonymousRoundTripper(ctx, config.BaseDefault(), restConfig, true, false)
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, http.NoBody)
+	require.NoError(t, err)
+	resp, err := NewHTTPClientWithoutRedirects(rt, 0).Do(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}

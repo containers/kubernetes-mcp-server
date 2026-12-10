@@ -3,6 +3,7 @@ package logs
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/logs/discovery"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/logs/loki"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 )
 
 const (
@@ -216,7 +218,12 @@ func getLokiClient(params api.ToolHandlerParams) (loki.Loader, error) {
 	tenant := api.WrapParams(params).OptionalString("tenant", "")
 
 	tls := strings.HasPrefix(url, "https://")
-	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	var rt http.RoundTripper
+	if cfg.LokiURL == "" && toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) {
+		rt, err = auth.BuildAnonymousRoundTripper(params.Context, params.Config, params.RESTConfig(), tls, cfg.Insecure)
+	} else {
+		rt, err = auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create round tripper: %w", err)
 	}
@@ -245,7 +252,7 @@ func resolveLokiURL(params api.ToolHandlerParams) (string, error) {
 			return "", err
 		}
 
-		if !slices.Contains(cfg.AllowedNamespaces, namespace) {
+		if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
 			return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Loki queries (set allowed_namespaces or loki_url)", namespace)
 		}
 		if cfg.Resolver != nil || cfg.UseRoute {

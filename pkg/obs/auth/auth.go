@@ -69,6 +69,14 @@ func BuildRoundTripper(ctx context.Context, cfg *config.Config, restConfig *rest
 	return createRoundTripperWithToken(ctx, cfg, restConfig, token, useTLS, insecure)
 }
 
+// BuildAnonymousRoundTripper keeps the backend TLS configuration and omits credentials.
+func BuildAnonymousRoundTripper(ctx context.Context, cfg *config.Config, restConfig *rest.Config, useTLS, insecure bool) (http.RoundTripper, error) {
+	if restConfig != nil {
+		restConfig = rest.AnonymousClientConfig(restConfig)
+	}
+	return BuildRoundTripper(ctx, cfg, restConfig, AuthModeKubeConfig, useTLS, insecure)
+}
+
 func createRoundTripperWithToken(ctx context.Context, cfg *config.Config, restConfig *rest.Config, token string, useTLS, insecure bool) (http.RoundTripper, error) {
 	if insecure {
 		return nil, fmt.Errorf("insecure TLS is not supported for observability backends; configure a trusted CA instead")
