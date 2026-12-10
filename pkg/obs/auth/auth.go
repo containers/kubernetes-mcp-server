@@ -132,6 +132,17 @@ func NewHTTPClient(rt http.RoundTripper, timeout time.Duration) *http.Client {
 	}
 }
 
+// NewHTTPClientWithoutRedirects keeps backend requests on the selected origin.
+func NewHTTPClientWithoutRedirects(rt http.RoundTripper, timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: rt,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return errors.New("redirects are not allowed for backend requests")
+		},
+	}
+}
+
 // createCertPoolFromRESTConfig combines system, REST config, and service CA certificates.
 func createCertPoolFromRESTConfig(restConfig *rest.Config) (*x509.CertPool, error) {
 	var certPool *x509.CertPool

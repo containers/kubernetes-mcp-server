@@ -373,3 +373,24 @@ func TestClientRejectsHTTPSDowngrade(t *testing.T) {
 	require.ErrorIs(t, err, errHTTPSToHTTPRedirect)
 	require.False(t, plainReached)
 }
+
+func TestHTTPClientWithoutRedirects(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			t.Error("client followed a redirect")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		http.Redirect(w, r, "/other", http.StatusFound)
+	}))
+	defer server.Close()
+
+	client := NewHTTPClientWithoutRedirects(server.Client().Transport, 0)
+	resp, err := client.Get(server.URL)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "redirects are not allowed") {
+		t.Fatalf("expected redirect to be denied, got %v", err)
+	}
+}

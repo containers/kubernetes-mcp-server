@@ -32,6 +32,9 @@ type Config struct {
 	// When set, it is used directly instead of discovering Tempo instances via Kubernetes.
 	TempoURL string `toml:"tempo_url,omitempty"`
 
+	// AllowedNamespaces identifies platform-controlled namespaces for discovered queries.
+	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
+
 	// UseRoute controls whether to use OpenShift Routes for discovering Tempo endpoints.
 	//
 	// When true and Resolver is nil, an OpenShift RouteClient is installed
@@ -56,6 +59,9 @@ var defaultConfig = &Config{
 }
 
 func (c *Config) Validate() error {
+	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
+		return err
+	}
 	if c.AuthMode != "" && c.AuthMode != auth.AuthModeHeader && c.AuthMode != auth.AuthModeKubeConfig {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
 	}

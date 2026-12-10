@@ -35,12 +35,14 @@ use_route = true
 		serverCfg, err := serverconfig.ReadToml(t.Context(), []byte(`
 [toolset_configs."observability/logs"]
 use_route = false
+allowed_namespaces = ["openshift-logging"]
 `), serverconfig.WithBaseDefault())
 		require.NoError(t, err)
 
 		ext, ok := serverCfg.GetToolsetConfig(ToolsetName)
 		require.True(t, ok)
 		logsCfg := ext.(*Config)
+		require.Equal(t, []string{"openshift-logging"}, logsCfg.AllowedNamespaces)
 		require.False(t, logsCfg.UseRoute)
 		require.Nil(t, logsCfg.Resolver)
 	})
@@ -53,4 +55,12 @@ func TestValidateInstallsResolver(t *testing.T) {
 	require.NotNil(t, cfg.Resolver)
 	_, ok := cfg.Resolver.(*openshift.LogsGatewayResolver)
 	require.True(t, ok)
+}
+
+func TestAllowedNamespacesRejectsWildcard(t *testing.T) {
+	_, err := serverconfig.ReadToml(t.Context(), []byte(`
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["**"]
+`), serverconfig.WithBaseDefault())
+	require.ErrorContains(t, err, "invalid allowed_namespaces entry")
 }

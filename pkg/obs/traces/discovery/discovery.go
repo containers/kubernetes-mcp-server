@@ -29,18 +29,23 @@ const (
 	KindTempoMonolithic KindType = "TempoMonolithic"
 )
 
-// ListInstances lists all Tempo CRs and resolves their base URLs.
-// resolver is used for cluster-based discovery (e.g. OpenShift Routes); nil falls back to service DNS.
+// ListInstances lists Tempo instances cluster-wide.
 func ListInstances(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver) ([]TempoInstance, error) {
+	return ListInstancesInNamespace(ctx, k8sClient, resolver, metav1.NamespaceAll)
+}
+
+// ListInstancesInNamespace lists Tempo instances in the specified namespace.
+// An empty namespace selects all namespaces. A nil resolver uses Service DNS.
+func ListInstancesInNamespace(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver, namespace string) ([]TempoInstance, error) {
 	tempos := []TempoInstance{}
 
-	tempoStacks, err := listTempoStacks(ctx, k8sClient, resolver)
+	tempoStacks, err := listTempoStacks(ctx, k8sClient, resolver, namespace)
 	if err != nil {
 		return nil, err
 	}
 	tempos = append(tempos, tempoStacks...)
 
-	tempoMonolithics, err := listTempoMonolithics(ctx, k8sClient, resolver)
+	tempoMonolithics, err := listTempoMonolithics(ctx, k8sClient, resolver, namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -49,8 +54,8 @@ func ListInstances(ctx context.Context, k8sClient dynamic.Interface, resolver En
 	return tempos, nil
 }
 
-func listTempoStacks(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver) ([]TempoInstance, error) {
-	list, err := k8sClient.Resource(tempoStackGVR).List(ctx, metav1.ListOptions{})
+func listTempoStacks(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver, namespace string) ([]TempoInstance, error) {
+	list, err := k8sClient.Resource(tempoStackGVR).Namespace(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list TempoStacks: %w", err)
 	}
@@ -98,8 +103,8 @@ func listTempoStacks(ctx context.Context, k8sClient dynamic.Interface, resolver 
 	return instances, nil
 }
 
-func listTempoMonolithics(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver) ([]TempoInstance, error) {
-	list, err := k8sClient.Resource(tempoMonolithicGVR).List(ctx, metav1.ListOptions{})
+func listTempoMonolithics(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver, namespace string) ([]TempoInstance, error) {
+	list, err := k8sClient.Resource(tempoMonolithicGVR).Namespace(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list TempoMonolithics: %w", err)
 	}

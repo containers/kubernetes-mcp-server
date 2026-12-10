@@ -31,6 +31,9 @@ type Config struct {
 	// Configure a trusted CA instead of disabling certificate verification.
 	Insecure bool `toml:"insecure,omitempty"`
 
+	// AllowedNamespaces identifies platform-controlled namespaces for discovered queries.
+	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
+
 	// UseRoute controls whether to use OpenShift Routes for discovering LokiStack endpoints.
 	//
 	// When true and Resolver is nil, an OpenShift LogsGatewayResolver is installed
@@ -53,6 +56,9 @@ var _ serverconfig.ExtendedConfig = (*Config)(nil)
 var DefaultConfig = &Config{}
 
 func (c *Config) Validate() error {
+	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
+		return err
+	}
 	if c.AuthMode != "" && c.AuthMode != auth.AuthModeHeader && c.AuthMode != auth.AuthModeKubeConfig {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
 	}

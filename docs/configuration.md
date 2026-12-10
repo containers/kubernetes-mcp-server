@@ -614,6 +614,24 @@ Kubernetes RBAC on the identity this server authenticates as is the access contr
 
 Non-Kubernetes backends enforce their own checks on the credential this server presents. Kiali, NetObserv, Prometheus, Loki, and Tempo receive a bearer token: the client token in passthrough mode, after token exchange when configured, otherwise the kubeconfig or in-cluster ServiceAccount token. The backend decides whether that token is allowed. Helm registry fetches use registry credentials.
 
+For queries against discovered Loki and Tempo instances, set
+`allowed_namespaces` to the platform-managed namespaces that host those instances.
+
+```toml
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["openshift-logging"]
+
+[toolset_configs."observability/traces"]
+allowed_namespaces = ["tracing"]
+```
+
+Instance listing stays cluster-wide regardless of this setting. An empty list
+requires an explicit backend URL for queries. Queries against discovered
+instances use Service DNS in the selected namespace. For Route access, set
+`loki_url` or `tempo_url` to the HTTPS endpoint. The `use_route` option still
+applies to instance listing. Backend URLs must point directly to the endpoint
+because Loki and Tempo requests do not follow redirects.
+
 `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, `disabled_tools`, `denied_resources`, `confirmation_rules`, `confirmation_fallback`, and the RBAC pre-check inside `validation_enabled` are best-effort guardrails. They narrow what an MCP client is offered or reject some calls before they are sent. They do not change the cluster permissions of the identity the server authenticates as.
 
 - **Tool hiding.** `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, and `disabled_tools` unregister tools. A hidden tool cannot be called. `read_only` keeps tools annotated `readOnlyHint=true`, which can still read any object that identity can get, including Secrets. `disable_destructive` unregisters tools annotated `destructiveHint=true`.

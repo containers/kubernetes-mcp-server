@@ -35,12 +35,14 @@ use_route = true
 		serverCfg, err := serverconfig.ReadToml(t.Context(), []byte(`
 [toolset_configs."observability/traces"]
 use_route = false
+allowed_namespaces = ["tracing"]
 `), serverconfig.WithBaseDefault())
 		require.NoError(t, err)
 
 		ext, ok := serverCfg.GetToolsetConfig(ToolsetName)
 		require.True(t, ok)
 		tracesCfg := ext.(*Config)
+		require.Equal(t, []string{"tracing"}, tracesCfg.AllowedNamespaces)
 		require.False(t, tracesCfg.UseRoute)
 		require.Nil(t, tracesCfg.Resolver)
 	})

@@ -65,7 +65,7 @@ func getTempoClient(params api.ToolHandlerParams) (tempoclient.Loader, error) {
 
 	rt = instrumentation.RoundTripper(rt, cfg.ClientMetrics, "tempo")
 
-	httpClient := auth.NewHTTPClient(rt, tempoclient.RequestTimeout)
+	httpClient := auth.NewHTTPClientWithoutRedirects(rt, tempoclient.RequestTimeout)
 	return tempoclient.NewTempoLoader(httpClient, url, kubernetes.LiveBackendLimit(params.Config)), nil
 }
 
@@ -92,7 +92,13 @@ func resolveTempoURL(params api.ToolHandlerParams) (string, error) {
 		return "", errors.New("tempoName parameter must not be empty")
 	}
 
-	instances, err := discovery.ListInstances(params.Context, params.DynamicClient(), cfg.Resolver)
+	if !slices.Contains(cfg.AllowedNamespaces, namespace) {
+		return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Tempo queries (set allowed_namespaces or tempo_url)", namespace)
+	}
+	if cfg.Resolver != nil || cfg.UseRoute {
+		return "", errors.New("set tempo_url to a trusted HTTPS backend URL for Route or custom resolver access")
+	}
+	instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), nil, namespace)
 	if err != nil {
 		return "", err
 	}

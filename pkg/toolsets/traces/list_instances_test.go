@@ -81,3 +81,23 @@ func TestListInstancesHandler_MixedInstances(t *testing.T) {
 	require.Equal(t, "stack1", output.Instances[0].Name)
 	require.Equal(t, "mono1", output.Instances[1].Name)
 }
+
+func TestListInstancesHandler_RemainsClusterWideWithAllowlist(t *testing.T) {
+	cfg := &Config{AllowedNamespaces: []string{"platform-traces"}}
+	k8sClient := newMockK8sClient(
+		newTempoStack("platform-traces", "stack", nil),
+		newTempoMonolithic("platform-traces", "mono", nil),
+		newTempoStack("tenant", "stack", nil),
+		newTempoMonolithic("tenant", "mono", nil),
+	)
+
+	result, err := listInstancesHandler(newTestParams(t, cfg, k8sClient, nil))
+	require.NoError(t, err)
+	require.NoError(t, result.Error)
+	instances := result.StructuredContent.(listInstancesOutput).Instances
+	require.Len(t, instances, 4)
+	require.Len(t, k8sClient.Actions(), 2)
+	for _, action := range k8sClient.Actions() {
+		require.Empty(t, action.GetNamespace())
+	}
+}
