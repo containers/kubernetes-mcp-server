@@ -410,15 +410,15 @@ func TestSearchTracesHandler_DefaultAllowsDiscoveredNamespaces(t *testing.T) {
 	require.ErrorContains(t, result.Error, "tenant parameter must not be empty")
 }
 
-func TestSearchTracesHandler_DiscoveredRouteRequiresExplicitURL(t *testing.T) {
+func TestSearchTracesHandler_DiscoveredRouteRequiresAllowedNamespace(t *testing.T) {
 	cfg := &Config{AllowedNamespaces: []string{"platform-traces"}, UseRoute: true}
 	params := newTestParams(t, cfg, nil, map[string]any{
-		"tempoNamespace": "platform-traces",
+		"tempoNamespace": "other-traces",
 		"tempoName":      "traces",
 		"query":          "{}",
 	})
 
 	result, err := searchTracesHandler(params)
 	require.NoError(t, err)
-	require.ErrorContains(t, result.Error, "set tempo_url")
+	require.ErrorContains(t, result.Error, "not in allowed_namespaces")
 }

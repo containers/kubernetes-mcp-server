@@ -632,10 +632,12 @@ by `auth_mode`; the configured bearer token is sent to the selected backend
 when available. Set `allowed_namespaces` to explicit namespace names to limit
 which discovered backends can receive queries.
 
-Leave `use_route` off to query a discovered instance over Service DNS. To query
-through an OpenShift Route, set `loki_url` or `tempo_url` to the trusted HTTPS
-endpoint. Backend URLs must point directly to the endpoint because Loki and Tempo
-requests do not follow redirects.
+Leave `use_route` off to query a discovered instance over Service DNS. With
+`use_route = true`, discovered Loki and Tempo queries resolve an OpenShift Route
+in the instance's namespace when available, which must be allowed by
+`allowed_namespaces`. Custom resolver implementations require a trusted static
+`loki_url` or `tempo_url`. Backend URLs must point directly to the endpoint
+because Loki and Tempo requests do not follow redirects.
 
 For `loki_list_instances`, `use_route` selects the endpoint URL shown when a
 Route is available. `tempo_list_instances` returns instance metadata without an

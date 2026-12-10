@@ -15,6 +15,7 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/instrumentation"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/traces/discovery"
 	tempoclient "github.com/containers/kubernetes-mcp-server/pkg/obs/traces/tempo"
@@ -96,10 +97,15 @@ func resolveTempoURL(params api.ToolHandlerParams) (string, error) {
 	if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
 		return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Tempo queries (set allowed_namespaces or tempo_url)", namespace)
 	}
-	if cfg.Resolver != nil || cfg.UseRoute {
-		return "", errors.New("set tempo_url to a trusted HTTPS backend URL for Route or custom resolver access")
+	if cfg.UseRoute && cfg.Resolver == nil {
+		return "", errors.New("use_route is enabled but no Route resolver is configured")
 	}
-	instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), nil, namespace)
+	if cfg.Resolver != nil {
+		if _, ok := cfg.Resolver.(*openshift.RouteClient); !ok {
+			return "", errors.New("set tempo_url to a trusted HTTPS backend URL when using a custom resolver")
+		}
+	}
+	instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), cfg.Resolver, namespace)
 	if err != nil {
 		return "", err
 	}
