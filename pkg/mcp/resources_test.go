@@ -226,7 +226,7 @@ func (s *ResourcesSuite) TestResourcesListForbiddenStructuredStatus() {
 		structured, ok := result.StructuredContent.(map[string]interface{})
 		s.Require().Truef(ok, "expected structured Status, got %T", result.StructuredContent)
 		s.Equal("Forbidden", structured["reason"])
-		s.EqualValues(403, structured["code"])
+		s.EqualValues(json.Number("403"), structured["code"])
 	})
 }
 
@@ -436,7 +436,7 @@ func (s *ResourcesSuite) TestResourcesStructuredStatusErrors() {
 		result, _ := s.CallTool("resources_get", map[string]interface{}{"apiVersion": "v1", "kind": "ConfigMap", "namespace": "default", "name": "missing"})
 		st := status(result)
 		s.Equal("NotFound", st["reason"])
-		s.EqualValues(404, st["code"])
+		s.EqualValues(json.Number("404"), st["code"])
 	})
 	s.Run("resources_delete on missing resource returns NotFound status", func() {
 		result, _ := s.CallTool("resources_delete", map[string]interface{}{"apiVersion": "v1", "kind": "ConfigMap", "namespace": "default", "name": "missing"})
@@ -446,7 +446,7 @@ func (s *ResourcesSuite) TestResourcesStructuredStatusErrors() {
 		result, _ := s.CallTool("resources_create_or_update", map[string]interface{}{"resource": "apiVersion: v1\nkind: Service\nmetadata:\n  name: invalid-svc\n  namespace: default\nspec:\n  type: NotAType\n"})
 		st := status(result)
 		s.Equal("Invalid", st["reason"])
-		s.EqualValues(422, st["code"])
+		s.EqualValues(json.Number("422"), st["code"])
 	})
 	s.Run("resources_create_or_update with stale resourceVersion returns Conflict status", func() {
 		kc := kubernetes.NewForConfigOrDie(test.EnvTestRestConfig())
@@ -455,7 +455,7 @@ func (s *ResourcesSuite) TestResourcesStructuredStatusErrors() {
 		result, _ := s.CallTool("resources_create_or_update", map[string]interface{}{"resource": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: conflict-cm\n  namespace: default\n  resourceVersion: \"1\"\ndata:\n  a: b\n"})
 		st := status(result)
 		s.Equal("Conflict", st["reason"])
-		s.EqualValues(409, st["code"])
+		s.EqualValues(json.Number("409"), st["code"])
 	})
 }
 

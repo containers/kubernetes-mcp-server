@@ -41,7 +41,7 @@ func TestParseJWTClaimsPayloadValid(t *testing.T) {
 	})
 	t.Run("Parses expiration", func(t *testing.T) {
 		if *basicClaims.Expiry != jwt.NumericDate(253402297199) {
-			t.Errorf("expected expiration 253402297199, got %d", basicClaims.Expiry)
+			t.Errorf("expected expiration 253402297199, got %d", *basicClaims.Expiry)
 		}
 	})
 	t.Run("Parses scope", func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestParseJWTClaimsPayloadValid(t *testing.T) {
 		}
 
 		if *expiredClaims.Expiry != jwt.NumericDate(1) {
-			t.Errorf("expected expiration 1, got %d", basicClaims.Expiry)
+			t.Errorf("expected expiration 1, got %d", *basicClaims.Expiry)
 		}
 	})
 }

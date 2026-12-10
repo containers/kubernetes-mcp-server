@@ -177,7 +177,7 @@ func assertConfiguredPrompts(t *testing.T, mcpClient *test.McpClient, prefix str
 	t.Run("missing required argument is rejected", func(t *testing.T) {
 		_, err := mcpClient.GetPrompt(prefix+checkPodLogsPrompt, map[string]string{"namespace": "my-ns"})
 		require.Error(t, err, "expected error when required argument is missing")
-		require.Contains(t, err.Error(), "required argument 'name' is missing")
+		require.Contains(t, err.Error(), "missing required argument \"name\"")
 	})
 }
 

@@ -3,4 +3,4 @@ metadata:
   name: gemini-flash-latest-agent
 builtin:
   type: llm-agent
-  model: google:gemini-3.6-flash
+  model: google:gemini-4-hydrogen

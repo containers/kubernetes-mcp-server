@@ -4,6 +4,11 @@
 MCP_GATEWAY_VERSION ?= 0.7.1
 GATEWAY_API_VERSION ?= v1.3.0
 KUADRANT_ISTIO_VERSION ?= 1.30.1
+# Istio 1.30 charts pull images from registry.istio.io/release, which is
+# retired on 2026-12-16. hub is the istiod image; global.hub is the proxy
+# image the gateway controller injects.
+# https://istio.io/latest/blog/2026/retirement-of-gcr.io-follow-up/
+KUADRANT_ISTIO_HUB ?= docker.io/istio
 GATEWAY_PUBLIC_HOST ?= mcp.gateway.local
 
 ##@ Kuadrant MCP Gateway
@@ -19,7 +24,7 @@ kuadrant-install-prerequisites: helm kubectl ## Install Gateway API CRDs and Ist
 	@echo "✅ Gateway API CRDs installed"
 	@echo ""
 	@echo "Adding Istio Helm repo..."
-	@$(HELM) repo add istio https://istio-release.storage.googleapis.com/charts
+	@$(HELM) repo add istio https://blob.istio.io/istio-release/charts --force-update
 	@$(HELM) repo update
 	@echo ""
 	@echo "Installing Istio base..."
@@ -27,7 +32,9 @@ kuadrant-install-prerequisites: helm kubectl ## Install Gateway API CRDs and Ist
 	@echo "✅ Istio base installed"
 	@echo ""
 	@echo "Installing Istiod..."
-	@$(HELM) upgrade --install istiod istio/istiod -n istio-system --version $(KUADRANT_ISTIO_VERSION) --wait
+	@$(HELM) upgrade --install istiod istio/istiod -n istio-system --version $(KUADRANT_ISTIO_VERSION) --wait \
+		--set-string hub=$(KUADRANT_ISTIO_HUB) \
+		--set-string global.hub=$(KUADRANT_ISTIO_HUB)
 	@echo "✅ Istiod installed"
 	@echo ""
 	@echo "Waiting for cluster DNS to resolve Istiod..."

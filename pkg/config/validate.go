@@ -47,6 +47,9 @@ func (c *Config) Validate(ctx context.Context) error {
 	if c.MetricsPort.Get() != "" && c.MetricsPort.Get() == c.Port.Get() {
 		add(fmt.Errorf("metrics_port must be different from port"))
 	}
+	if c.MetricsBindAddress.Get() != "" && c.MetricsPort.Get() == "" {
+		add(fmt.Errorf("metrics_bind_address requires metrics_port to be set"))
+	}
 	if c.ClusterProviderStrategy.Get() != "" && len(c.providerStrategies) > 0 {
 		if !slices.Contains(c.providerStrategies, c.ClusterProviderStrategy.Get()) {
 			add(fmt.Errorf("invalid cluster_provider_strategy: %s, valid values are: %s", c.ClusterProviderStrategy.Get(), strings.Join(c.providerStrategies, ", ")))
@@ -290,6 +293,26 @@ func (c *Config) ValidateClusterAuthMode() error {
 	}
 	if !c.RequireOAuth.Get() && hasTokenExchange {
 		errs = append(errs, fmt.Errorf("token exchange requires require_oauth=true (token exchange depends on OAuth-validated tokens)"))
+	}
+	if err := validateExtendedClusterAuth(c.parsedClusterProviderConfigs, extensionProviderTable, c.RequireOAuth.Get(), c.ResolveClusterAuthMode()); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// validateExtendedClusterAuth applies the cluster auth rules to extended
+// configs that configure token exchange (for example per-target exchange
+// under cluster_provider_configs.kubeconfig).
+func validateExtendedClusterAuth(cfgs map[string]ExtendedConfig, table string, requireOAuth bool, clusterAuthMode string) error {
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(cfgs)) {
+		v, ok := cfgs[name].(ClusterAuthValidator)
+		if !ok {
+			continue
+		}
+		if err := v.ValidateClusterAuth(requireOAuth, clusterAuthMode); err != nil {
+			errs = append(errs, fmt.Errorf("%s.%s: %w", table, name, err))
+		}
 	}
 	return errors.Join(errs...)
 }

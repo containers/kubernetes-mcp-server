@@ -456,6 +456,73 @@ func TestBindAddress(t *testing.T) {
 			}
 		})
 	})
+	t.Run("metrics server uses metrics_bind_address instead of bind_address", func(t *testing.T) {
+		metricsAddr, err := test.RandomPortAddress()
+		if err != nil {
+			t.Fatalf("Failed to find random port for metrics server: %v", err)
+		}
+		testCaseWithContext(t, &httpContext{Config: func() *config.Config {
+			c := config.New()
+			c.BindAddress.SetForTest("0.0.0.0")
+			c.MetricsPort.SetForTest(strconv.Itoa(metricsAddr.Port))
+			c.MetricsBindAddress.SetForTest("127.0.0.1")
+			return c
+		}(),
+		}, func(ctx *httpContext) {
+			if err := test.WaitForServer(metricsAddr); err != nil {
+				t.Fatalf("Metrics server did not start in time: %v", err)
+			}
+			ctx.StopServer()
+			_ = ctx.WaitForShutdown()
+			logStr := ctx.LogBuffer.String()
+			wantAddr := fmt.Sprintf(`server.addr="127.0.0.1:%d"`, metricsAddr.Port)
+			if !strings.Contains(logStr, "Metrics server starting") || !strings.Contains(logStr, wantAddr) {
+				t.Errorf("Expected metrics server to start on %s, got: %s", wantAddr, logStr)
+			}
+		})
+	})
+	t.Run("no metrics warning when metrics_bind_address is 127.0.0.1 and bind_address is 0.0.0.0", func(t *testing.T) {
+		metricsAddr, err := test.RandomPortAddress()
+		if err != nil {
+			t.Fatalf("Failed to find random port for metrics server: %v", err)
+		}
+		testCaseWithContext(t, &httpContext{Config: func() *config.Config {
+			c := config.New()
+			c.BindAddress.SetForTest("0.0.0.0")
+			c.MetricsPort.SetForTest(strconv.Itoa(metricsAddr.Port))
+			c.MetricsBindAddress.SetForTest("127.0.0.1")
+			return c
+		}(),
+		}, func(ctx *httpContext) {
+			ctx.StopServer()
+			_ = ctx.WaitForShutdown()
+			logStr := ctx.LogBuffer.String()
+			if strings.Contains(logStr, "Metrics server is listening on all interfaces without TLS or authentication") {
+				t.Errorf("Expected no metrics warning when metrics_bind_address is 127.0.0.1, got: %s", logStr)
+			}
+		})
+	})
+	t.Run("warns when metrics_bind_address is 0.0.0.0 and bind_address is 127.0.0.1", func(t *testing.T) {
+		metricsAddr, err := test.RandomPortAddress()
+		if err != nil {
+			t.Fatalf("Failed to find random port for metrics server: %v", err)
+		}
+		testCaseWithContext(t, &httpContext{Config: func() *config.Config {
+			c := config.New()
+			c.BindAddress.SetForTest("127.0.0.1")
+			c.MetricsPort.SetForTest(strconv.Itoa(metricsAddr.Port))
+			c.MetricsBindAddress.SetForTest("0.0.0.0")
+			return c
+		}(),
+		}, func(ctx *httpContext) {
+			ctx.StopServer()
+			_ = ctx.WaitForShutdown()
+			logStr := ctx.LogBuffer.String()
+			if !strings.Contains(logStr, "Metrics server is listening on all interfaces without TLS or authentication") {
+				t.Errorf("Expected warning about metrics server listening on all interfaces, got: %s", logStr)
+			}
+		})
+	})
 }
 
 func TestMiddlewareLogging(t *testing.T) {

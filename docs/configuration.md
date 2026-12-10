@@ -264,7 +264,7 @@ If the new files fail to parse (including unknown keys), a non-reloadable option
 
 A SIGHUP that would change a non-reloadable option is rejected and the process exits. Restart to apply those values. That includes:
 
-- Listen/TLS: `port`, `bind_address`, `metrics_port`, `tls_cert`, `tls_key`, `require_tls`, `tls_min_version`, `tls_cipher_suites`, `http.read_header_timeout`
+- Listen/TLS: `port`, `bind_address`, `metrics_port`, `metrics_bind_address`, `tls_cert`, `tls_key`, `require_tls`, `tls_min_version`, `tls_cipher_suites`, `http.read_header_timeout`
 - Process shape: `stateless`, `disable_localhost_protection`, `server_instructions`, `apps_enabled`
 - Cluster connection: `kubeconfig`, `cluster_provider_strategy`, `cluster_provider_configs`
 - Kubernetes client: `kube_client_qps`, `kube_client_burst`, watcher/poll timings
@@ -281,8 +281,9 @@ SIGHUP is not available on Windows; restart the process.
 | `log_level` | integer | `0` | Logging verbosity level (0-9). Higher values produce more verbose output. Similar to [kubectl logging levels](https://kubernetes.io/docs/reference/kubectl/quick-reference/#kubectl-output-verbosity-and-debugging). |
 | `log_file` | string | `""` | Path to a server log file. Required for logging in stdio mode (where stdout is reserved for the MCP protocol); replaces stdout logging in HTTP mode. The file is created if it does not exist and opened in append mode (`O_APPEND`, `0o600`). Use the special value `stderr` to route logs to stderr without opening a file. |
 | `port` | string | `""` | When set, starts the MCP server in HTTP mode (Streamable HTTP at `/mcp`) on the specified port. |
-| `bind_address` | string | `"0.0.0.0"` | Address to bind the HTTP server to. Set to `127.0.0.1` to restrict to localhost. A warning is logged when listening on all interfaces (`0.0.0.0` or `::`) without TLS or OAuth, and when a separate metrics port is bound to all interfaces (the metrics server never uses TLS or OAuth). |
-| `metrics_port` | string | `""` | When set (in HTTP mode), starts a separate HTTP server on this port serving only `/metrics`, `/stats`, and `/healthz` endpoints. Useful for Kubernetes deployments with network policies to separate metrics scraping from MCP protocol access. The metrics server uses the same `bind_address` but does not use TLS or OAuth. A warning is logged if `bind_address` is all interfaces (`0.0.0.0` or `::`). |
+| `bind_address` | string | `"0.0.0.0"` | Address to bind the HTTP server to. Set to `127.0.0.1` to restrict to localhost. A warning is logged when listening on all interfaces (`0.0.0.0` or `::`) without TLS or OAuth, and when the separate metrics server is bound to all interfaces (the metrics server never uses TLS or OAuth). |
+| `metrics_port` | string | `""` | When set (in HTTP mode), starts a separate HTTP server on this port serving only `/metrics`, `/stats`, and `/healthz` endpoints. Useful for Kubernetes deployments with network policies to separate metrics scraping from MCP protocol access. The metrics server binds to `metrics_bind_address`, or to `bind_address` when that is empty, and does not use TLS or OAuth. A warning is logged if it is bound to all interfaces (`0.0.0.0` or `::`). |
+| `metrics_bind_address` | string | `""` | Address to bind the separate metrics server (`metrics_port`) to. Empty uses `bind_address`. Lets the MCP port stay on `127.0.0.1` behind a proxy while `/metrics` and `/healthz` stay reachable for Prometheus and kubelet probes. Requires `metrics_port`. |
 | `list_output` | string | `"table"` | Output format for resource list operations. Valid values: `yaml`, `table`. |
 | `apps_enabled` | boolean | `false` | Enables MCP Apps resources and interactive views for tools that support them. Requires server restart. |
 | `stateless` | boolean | `false` | When `true`, disables tool and prompt change notifications. Useful for container deployments, load balancing, and serverless environments. |
@@ -295,7 +296,7 @@ SIGHUP is not available on Windows; restart the process.
 
 The Streamable HTTP handler (go-sdk) rejects requests accepted on a loopback address (`127.0.0.1`, `::1`) when `Host` is not localhost. That blocks browser DNS rebinding against a local MCP server. It also 403s the usual in-pod sidecar pattern: kube-rbac-proxy `--upstream=http://127.0.0.1:8080/` keeps `Host: <service>:<port>`. Set `disable_localhost_protection = true` in that case.
 
-For that sidecar deploy, also set `bind_address = "127.0.0.1"` so only the proxy can reach the MCP port. The flag is not what enforces that: default `bind_address` is `0.0.0.0`, and traffic to `podIP:<port>` never hits the Host check (the accept address is not loopback), so other pods can skip kube-rbac-proxy. `metrics_port` uses the same `bind_address`; cluster Prometheus scrapes will fail unless metrics are scraped from a sidecar or you keep a non-loopback bind.
+For that sidecar deploy, also set `bind_address = "127.0.0.1"` so only the proxy can reach the MCP port. The flag is not what enforces that: default `bind_address` is `0.0.0.0`, and traffic to `podIP:<port>` never hits the Host check (the accept address is not loopback), so other pods can skip kube-rbac-proxy. `metrics_port` uses `bind_address` too unless you set `metrics_bind_address`: set it to `0.0.0.0` so cluster Prometheus can scrape `/metrics` and the kubelet can probe `/healthz` on the metrics port while the MCP port stays on loopback.
 
 Do not enable `disable_localhost_protection` for a laptop process listening on all interfaces without a trusted proxy. `trust_proxy_headers` does not rewrite `Host` and does not disable this check. Changing the value requires a restart.
 
@@ -304,6 +305,8 @@ Do not enable `disable_localhost_protection` for a laptop process listening on a
 port = "8080"
 bind_address = "127.0.0.1"
 disable_localhost_protection = true
+metrics_port = "9090"
+metrics_bind_address = "0.0.0.0"  # scrape and probe the metrics port directly
 ```
 
 **Example:**
@@ -971,6 +974,9 @@ cluster_auth_mode     = "passthrough"
 - **Security note:** Use this **ONLY** when the cluster (or a trusted upstream component such as a reverse proxy or OIDC sidecar) is configured to validate tokens. Without that, the MCP server is effectively unauthenticated
 - `oauth_audience`, `authorization_url`, and other JWT-related options are **ignored** in this mode
 
+To exchange tokens with a different audience or identity provider per kubeconfig context, see
+[Per-target token exchange](#per-target-token-exchange-kubeconfig-provider).
+
 For a complete OIDC setup guide, see [KEYCLOAK_OIDC_SETUP.md](KEYCLOAK_OIDC_SETUP.md) or [ENTRA_ID_SETUP.md](ENTRA_ID_SETUP.md).
 
 ### Telemetry
@@ -1139,6 +1145,95 @@ Configure cluster provider-specific settings via the `cluster_provider_configs` 
 ```toml
 [cluster_provider_configs.kcp]
 # kcp-specific configuration
+```
+
+#### Per-target token exchange (kubeconfig provider)
+
+With `cluster_provider_strategy = "kubeconfig"`, each kubeconfig context can carry its own
+token exchange configuration under `cluster_provider_configs.kubeconfig.targets.<context>`.
+This lets one server mint tokens with a different audience, or against a different identity
+provider, for each cluster it manages (for example an ACM hub and its spoke clusters).
+
+Every target is a complete, self-contained exchange configuration: nothing is inherited from
+the global [`[token_exchange]`](#oauth-and-authorization) block, so different contexts can
+exchange against different identity providers. A context without a target entry uses the
+global `[token_exchange]` configuration (if any) unchanged. `token_url` is required on every
+target, and `token_exchange_strategy` — shared by all targets — is required on the
+`[cluster_provider_configs.kubeconfig]` table whenever any target is configured. This mirrors
+how the downstream ACM hub provider configures per-cluster exchange
+(`token_exchange_strategy` + explicit `clusters` entries).
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `token_url` | yes | Token-exchange endpoint for this target. |
+| `audience` | no | Audience requested during exchange. |
+| `scopes` | no | Scopes requested during exchange. |
+| `subject_token_type` | no | RFC 8693 `subject_token_type` override. |
+| `requested_token_type` | no | RFC 8693 `requested_token_type` override. |
+| `subject_issuer` | no | Keycloak `subject_issuer` for cross-realm exchange. |
+| `certificate_authority` | no | CA bundle for this target's token endpoint; falls back to the top-level `certificate_authority`. |
+| `client_auth.*` | no | Same fields and rules as the global block (`method`, `client_id`, `client_secret`, `certificate_file`, `private_key_file`, `token_file`). |
+
+Targets are validated when the configuration loads (field syntax, including the required
+`token_url` and `token_exchange_strategy`) and when the server starts: each target must name
+a context that exists in the kubeconfig, so a mistyped name fails loudly instead of silently
+skipping the exchange it was meant to configure. Per-target exchange follows the same cluster
+auth rules as the global block — it requires `require_oauth = true` and is rejected with
+`cluster_auth_mode = "kubeconfig"` — and those rules run with config validation, so they are
+enforced at startup and on reload alike.
+
+`cluster_provider_configs` is not reloadable: target entries apply until the process restarts.
+Because targets are self-contained, reloading or removing the global `[token_exchange]` block
+never affects them.
+
+Context names containing dots must be quoted in the table header, otherwise TOML reads them as
+nested tables: `[cluster_provider_configs.kubeconfig.targets."prod.example"]`.
+
+**Example (hub and spoke sharing one Keycloak, different audiences):**
+```toml
+cluster_provider_strategy = "kubeconfig"
+cluster_auth_mode = "passthrough"
+require_oauth = true
+
+[token_exchange]
+strategy = "rfc8693"
+token_url = "https://keycloak.example.com/realms/hub/protocol/openid-connect/token"
+audience = "hub"
+
+[token_exchange.client_auth]
+method = "client_secret_basic"
+client_id = "mcp-server"
+client_secret = "your-client-secret"
+
+[cluster_provider_configs.kubeconfig]
+token_exchange_strategy = "rfc8693"
+
+[cluster_provider_configs.kubeconfig.targets.spoke]
+token_url = "https://keycloak.example.com/realms/hub/protocol/openid-connect/token"
+audience = "spoke"
+scopes = ["mcp:spoke"]
+
+[cluster_provider_configs.kubeconfig.targets.spoke.client_auth]
+method = "client_secret_basic"
+client_id = "mcp-server"
+client_secret = "your-client-secret"
+```
+
+**Example (target on a separate identity provider):**
+```toml
+[cluster_provider_configs.kubeconfig]
+token_exchange_strategy = "rfc8693"
+
+[cluster_provider_configs.kubeconfig.targets."partner.example"]
+token_url = "https://sts.partner.example/oauth/token"
+audience = "partner-cluster"
+certificate_authority = "/etc/partner-ca.crt"
+
+[cluster_provider_configs.kubeconfig.targets."partner.example".client_auth]
+method = "private_key_jwt"
+client_id = "mcp-server"
+certificate_file = "/etc/partner/client.crt"
+private_key_file = "/etc/partner/client.key"
 ```
 
 ## Environment Variables
