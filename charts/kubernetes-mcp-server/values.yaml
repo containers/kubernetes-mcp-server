@@ -259,7 +259,7 @@ configFilePath: /etc/kubernetes-mcp-server/config.toml
 
 # -- Metrics and monitoring configuration
 metrics:
-  # -- ClusterIP Service that `metrics.serviceMonitor` scrapes, rendered only when the ServiceMonitor is enabled and kept apart from `service` so `service.type` never exposes the metrics endpoints. Its `metrics` port targets `config.metrics_port` when set, otherwise the container's `http` port.
+  # -- ClusterIP Service that `metrics.serviceMonitor` scrapes, rendered only when the ServiceMonitor is enabled. Its type is independent of `service.type`. Its `metrics` port targets `config.metrics_port` when set, otherwise the container's `http` port. Without `config.metrics_port`, metrics remain on the application listener and are also reachable through the application Service when it targets that listener.
   service:
     # -- Annotations to add to the metrics Service
     annotations: {}
