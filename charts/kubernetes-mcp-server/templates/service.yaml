@@ -19,12 +19,6 @@ spec:
       {{- end }}
       protocol: TCP
       name: http
-    {{- with include "kubernetes-mcp-server.metricsPort" . }}
-    - port: {{ . }}
-      targetPort: metrics
-      protocol: TCP
-      name: metrics
-    {{- end }}
     {{- with .Values.service.extraPorts }}
     {{- tpl (toYaml .) $ | nindent 4 }}
     {{- end }}

@@ -1,0 +1,27 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- $metricsPort := include "kubernetes-mcp-server.metricsPort" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kubernetes-mcp-server.fullname.suffixed" (dict "root" . "suffix" "metrics") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kubernetes-mcp-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: metrics
+  {{- with .Values.metricsService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ $metricsPort | default .Values.service.port }}
+      targetPort: {{ if $metricsPort }}metrics{{ else }}http{{ end }}
+      protocol: TCP
+      name: metrics
+    {{- with .Values.metricsService.extraPorts }}
+    {{- tpl (toYaml .) $ | nindent 4 }}
+    {{- end }}
+  selector:
+    {{- include "kubernetes-mcp-server.selectorLabels" . | nindent 4 }}
+{{- end }}

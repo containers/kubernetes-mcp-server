@@ -69,6 +69,18 @@ helm-validate: helm kubeconform ## Validate Helm chart manifests with kubeconfor
 	@echo ""
 	@echo "Validating with metrics port and sidecar values..."
 	@bash -o pipefail -c '$(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/metrics-sidecar-test-values.yaml | $(KUBECONFORM) -strict -summary -ignore-missing-schemas'
+	@output=$$($(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/metrics-sidecar-test-values.yaml --show-only templates/service.yaml 2>&1); \
+	if echo "$$output" | grep -q 'name: metrics\|name: proxy-metrics'; then echo "FAIL: application Service exposes a metrics port"; exit 1; else echo "PASS: application Service has no metrics ports"; fi
+	@output=$$($(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/metrics-sidecar-test-values.yaml --show-only templates/metrics-service.yaml 2>&1); \
+	if echo "$$output" | grep -q 'type: ClusterIP' && echo "$$output" | grep -q 'targetPort: metrics' && echo "$$output" | grep -q 'name: proxy-metrics'; then echo "PASS: metrics Service is ClusterIP with the metrics and sidecar ports"; else echo "FAIL: metrics Service"; exit 1; fi
+	@echo ""
+	@echo "Testing the ServiceMonitor without config.metrics_port..."
+	@output=$$($(HELM) template test-release $(HELM_CHART_DIR) --set ingress.host=localhost --set metrics.serviceMonitor.enabled=true --set service.targetPort=proxy --show-only templates/metrics-service.yaml 2>&1); \
+	if echo "$$output" | grep -q 'port: 8080' && echo "$$output" | grep -q 'targetPort: http$$'; then echo "PASS: metrics Service targets the container's http port, not service.targetPort"; else echo "FAIL: metrics Service without metrics_port"; exit 1; fi
+	@output=$$($(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/tls-test-values.yaml --set metrics.serviceMonitor.enabled=true --show-only templates/servicemonitor.yaml 2>&1); \
+	if echo "$$output" | grep -q 'port: metrics' && echo "$$output" | grep -q 'scheme: https'; then echo "PASS: ServiceMonitor scrapes the metrics port over https with TLS on"; else echo "FAIL: ServiceMonitor with TLS and no metrics_port"; exit 1; fi
+	@output=$$($(HELM) template test-release $(HELM_CHART_DIR) --set ingress.host=localhost 2>&1); \
+	if echo "$$output" | grep -q 'metrics-service.yaml'; then echo "FAIL: metrics Service rendered without the ServiceMonitor"; exit 1; else echo "PASS: no metrics Service without the ServiceMonitor"; fi
 	@echo ""
 	@echo "Validating with Gateway API HTTPRoute values..."
 	@bash -o pipefail -c '$(HELM) template test-release $(HELM_CHART_DIR) -f $(HELM_CHART_DIR)/ci/httproute-test-values.yaml | $(KUBECONFORM) -strict -summary -ignore-missing-schemas'

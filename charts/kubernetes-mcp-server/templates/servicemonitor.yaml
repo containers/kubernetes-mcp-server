@@ -16,7 +16,7 @@ metadata:
 {{- $metricsPort := include "kubernetes-mcp-server.metricsPort" . }}
 spec:
   endpoints:
-    - port: {{ if $metricsPort }}metrics{{ else }}http{{ end }}
+    - port: metrics
       path: /metrics
       honorLabels: true
       {{- with .Values.metrics.serviceMonitor.interval }}
@@ -52,4 +52,5 @@ spec:
   selector:
     matchLabels:
       {{- include "kubernetes-mcp-server.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: metrics
 {{- end }}
