@@ -9,8 +9,10 @@ import (
 	"sync"
 
 	v1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/fields"
 	labelutil "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -265,20 +267,40 @@ func (c *Core) PodsTop(ctx context.Context, options api.PodsTopOptions) (*metric
 		return nil, errors.New("metrics API is not available")
 	}
 	namespace := options.Namespace
-	// A pod name needs a namespace: all_namespaces applies only to the list.
-	if options.AllNamespaces && namespace == "" && options.Name == "" {
+	if options.AllNamespaces && namespace == "" {
 		namespace = ""
 	} else {
 		namespace = c.NamespaceOrDefault(namespace)
 	}
 	var err error
 	versionedMetrics := &metricsv1beta1api.PodMetricsList{}
-	if options.Name != "" {
+	if options.Name != "" && namespace != "" {
 		m, err := c.MetricsV1beta1Client().PodMetricses(namespace).Get(ctx, options.Name, metav1.GetOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("failed to get metrics for pod %s/%s: %w", namespace, options.Name, err)
 		}
 		versionedMetrics.Items = []metricsv1beta1api.PodMetrics{*m}
+	} else if options.Name != "" {
+		// All namespaces: list the pods with this name; the label selector applies only without a name.
+		listOptions := options.ListOptions
+		listOptions.LabelSelector = ""
+		listOptions.FieldSelector = fields.OneTermEqualSelector("metadata.name", options.Name).String()
+		versionedMetrics, err = c.MetricsV1beta1Client().PodMetricses("").List(ctx, listOptions)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get metrics for pod %s: %w", options.Name, err)
+		}
+		// Keep exact matches only, in case a metrics API ignores the field selector.
+		matched := make([]metricsv1beta1api.PodMetrics, 0, len(versionedMetrics.Items))
+		for _, m := range versionedMetrics.Items {
+			if m.Name == options.Name {
+				matched = append(matched, m)
+			}
+		}
+		if len(matched) == 0 {
+			return nil, fmt.Errorf("failed to get metrics for pod %s: %w", options.Name,
+				apierrors.NewNotFound(metricsv1beta1api.Resource("pods"), options.Name))
+		}
+		versionedMetrics.Items = matched
 	} else {
 		versionedMetrics, err = c.MetricsV1beta1Client().PodMetricses(namespace).List(ctx, options.ListOptions)
 		if err != nil {
