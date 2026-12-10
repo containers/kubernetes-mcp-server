@@ -3319,8 +3319,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "3293",
-              "uid": "48fe418d-3997-45bf-bd55-ab44d9d5f647"
+              "resourceVersion": "3228",
+              "uid": "c4c518bf-e1e2-479e-9dde-c927b18a08e3"
             }
           },
           {
@@ -3876,8 +3876,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3512",
-              "uid": "3a2a79ac-8b7b-4966-bc8e-12d676a40894"
+              "resourceVersion": "3449",
+              "uid": "72104d5c-b7fd-41a5-9955-49277ce48f48"
             }
           },
           {
@@ -3887,8 +3887,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3513",
-              "uid": "c819ba78-2edf-45f3-b296-aaedbb30e47f"
+              "resourceVersion": "3450",
+              "uid": "c8b24370-1008-4a91-b0b0-6fd7b66de721"
             }
           }
         ],
@@ -4058,8 +4058,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "3520",
-              "uid": "64ae2bf7-9a35-4931-a737-d286531e564c"
+              "resourceVersion": "3457",
+              "uid": "de313a52-7f6f-42f0-8f90-26e51ca71e8a"
             }
           }
         ],
@@ -4806,8 +4806,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4271",
-              "uid": "bfa27f3a-947e-479a-b6a3-00c898dce6e5"
+              "resourceVersion": "4194",
+              "uid": "85039ee4-1dfa-4fd9-b95b-1df6ad0e2898"
             }
           },
           {
@@ -4817,8 +4817,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4272",
-              "uid": "1ae90896-81e7-4d91-8bb4-90d31dfc13ec"
+              "resourceVersion": "4195",
+              "uid": "597e8154-f2cc-4d90-9745-a8082b2909bf"
             }
           },
           {
@@ -5188,8 +5188,8 @@
             "outputs": {
               "name": "productpage-fault",
               "namespace": "bookinfo",
-              "resourceVersion": "4460",
-              "uid": "bd9342a1-1da7-43c2-ac18-c216f2ce3d55"
+              "resourceVersion": "4383",
+              "uid": "82988884-726a-4c93-9654-0511d9f160dc"
             }
           },
           {
@@ -5282,8 +5282,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4615",
-              "uid": "6d0f03d3-7df5-41d0-926e-b30c2d997216"
+              "resourceVersion": "4534",
+              "uid": "5e834af1-562c-4a36-9074-70ba6ff1e3d4"
             }
           },
           {
@@ -5293,8 +5293,8 @@
             "outputs": {
               "name": "ratings",
               "namespace": "bookinfo",
-              "resourceVersion": "4616",
-              "uid": "6c2c7095-65f4-46ba-a8ac-3eaf08a78924"
+              "resourceVersion": "4535",
+              "uid": "c63e4405-9e9f-4bcf-ad23-f3256bdd7390"
             }
           },
           {

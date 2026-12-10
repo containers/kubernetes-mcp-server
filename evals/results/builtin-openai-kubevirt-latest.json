@@ -913,7 +913,7 @@
             "inputSchema": {
               "properties": {
                 "action": {
-                  "description": "The lifecycle action to perform: 'start' (changes runStrategy to Always), 'stop' (changes runStrategy to Halted), 'restart' (stops then starts the VM), 'pause' (suspends the running VMI in-place), or 'unpause' (resumes a paused VMI)",
+                  "description": "The lifecycle action to perform: 'start' (sets runStrategy from run_policy), 'stop' (sets runStrategy to Halted), 'restart' (stops then starts; see run_policy), 'pause' (suspends the running VMI in-place), or 'unpause' (resumes a paused VMI)",
                   "enum": [
                     "start",
                     "stop",
@@ -929,6 +929,15 @@
                 },
                 "namespace": {
                   "description": "The namespace of the virtual machine",
+                  "type": "string"
+                },
+                "run_policy": {
+                  "description": "The run policy for 'start' and 'restart' (ignored for 'stop', 'pause', and 'unpause'): 'HighAvailability' (Always), 'RestartOnFailure' (RerunOnFailure), or 'Once' (Once). Defaults to 'HighAvailability'.",
+                  "enum": [
+                    "HighAvailability",
+                    "RestartOnFailure",
+                    "Once"
+                  ],
                   "type": "string"
                 }
               },
@@ -1021,7 +1030,10 @@
         "list-vm-templates",
         "list-vm-users",
         "pause-vm",
+        "restart-vm-with-run-policy",
         "restore-vm",
+        "set-run-strategy-once",
+        "set-run-strategy-rerun-on-failure",
         "snapshot-vm",
         "template-required-params",
         "troubleshoot-vm",
@@ -1087,15 +1099,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1155,15 +1167,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1235,15 +1247,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1315,15 +1327,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1394,15 +1406,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1473,15 +1485,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1552,15 +1564,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1632,15 +1644,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1712,15 +1724,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1792,15 +1804,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1872,15 +1884,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -1952,15 +1964,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2032,15 +2044,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2112,15 +2124,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2192,15 +2204,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2272,15 +2284,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2352,15 +2364,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2432,15 +2444,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2512,15 +2524,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2592,15 +2604,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2672,15 +2684,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2752,15 +2764,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2832,15 +2844,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2900,15 +2912,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -2980,15 +2992,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3060,15 +3072,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3140,15 +3152,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3220,15 +3232,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3300,15 +3312,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3328,8 +3340,8 @@
             "outputs": {
               "name": "ssa-test",
               "namespace": "",
-              "resourceVersion": "5668",
-              "uid": "2e5c67f5-1272-47f2-9381-322cb1adb663"
+              "resourceVersion": "6166",
+              "uid": "632549a4-bada-4f6b-87e9-9ba7d7c990bb"
             }
           },
           {
@@ -3401,15 +3413,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3481,15 +3493,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3549,15 +3561,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3577,8 +3589,8 @@
             "outputs": {
               "name": "vm-test-clone",
               "namespace": "",
-              "resourceVersion": "5774",
-              "uid": "8ffd85a3-a9d9-4957-9024-d23cc2d23e9e"
+              "resourceVersion": "6273",
+              "uid": "1c95416d-5bd6-4a9b-ac10-985bd9b94b98"
             }
           },
           {
@@ -3588,8 +3600,8 @@
             "outputs": {
               "name": "source-vm",
               "namespace": "vm-test-clone",
-              "resourceVersion": "5777",
-              "uid": "184125ef-d9f0-4087-87c6-ef8e917f498b"
+              "resourceVersion": "6276",
+              "uid": "efae985e-d28c-48b3-baf3-a0d7c60b3e25"
             }
           }
         ],
@@ -3666,15 +3678,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3694,8 +3706,8 @@
             "outputs": {
               "name": "vmt-test-from-vm",
               "namespace": "",
-              "resourceVersion": "5785",
-              "uid": "29ef9991-c759-49be-8a06-98d6cfb68c79"
+              "resourceVersion": "6289",
+              "uid": "aafdaa5a-b330-46a1-995e-93f9b36b18e3"
             }
           },
           {
@@ -3705,8 +3717,8 @@
             "outputs": {
               "name": "source-web-server",
               "namespace": "vmt-test-from-vm",
-              "resourceVersion": "5789",
-              "uid": "10a472d4-8b1c-43fa-bbc9-bf32ea511a87"
+              "resourceVersion": "6292",
+              "uid": "ece721ab-a144-4de7-aef0-ae1739fd0c41"
             }
           }
         ],
@@ -3777,15 +3789,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3805,8 +3817,8 @@
             "outputs": {
               "name": "vm-test-basic",
               "namespace": "",
-              "resourceVersion": "5809",
-              "uid": "2adb4dc6-c455-4262-9270-11de6db1f916"
+              "resourceVersion": "6308",
+              "uid": "cb0f6efb-8cf3-4d0f-be2a-e9b5bc61bbf3"
             }
           }
         ],
@@ -3873,15 +3885,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -3901,8 +3913,8 @@
             "outputs": {
               "name": "vmt-test-create-vm",
               "namespace": "",
-              "resourceVersion": "5815",
-              "uid": "ec0b5677-e17f-4768-b665-3c51fc4631e3"
+              "resourceVersion": "6317",
+              "uid": "65110d3b-4c7a-40aa-9e6e-6bc0d3078b80"
             }
           },
           {
@@ -3978,15 +3990,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4006,8 +4018,8 @@
             "outputs": {
               "name": "vm-test-ubuntu",
               "namespace": "",
-              "resourceVersion": "5826",
-              "uid": "022cbfeb-ef14-4a62-bebe-d62e554e59d0"
+              "resourceVersion": "6332",
+              "uid": "7036f58c-c957-49fa-bc3a-31dafc2168eb"
             }
           }
         ],
@@ -4074,15 +4086,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4102,8 +4114,8 @@
             "outputs": {
               "name": "vm-test-instancetype",
               "namespace": "",
-              "resourceVersion": "5834",
-              "uid": "b1b3613c-e0a8-4119-b5cb-54951fc67a00"
+              "resourceVersion": "6337",
+              "uid": "ee7d9b33-b12e-4d9b-aa98-8cab05a72054"
             }
           }
         ],
@@ -4170,15 +4182,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4198,8 +4210,8 @@
             "outputs": {
               "name": "vm-test-size",
               "namespace": "",
-              "resourceVersion": "5845",
-              "uid": "7ea65d23-effc-49a9-b375-218c4343c1ae"
+              "resourceVersion": "6347",
+              "uid": "ca39e35d-3d20-415f-a91d-62dcbf2aed12"
             }
           }
         ],
@@ -4266,15 +4278,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4294,8 +4306,8 @@
             "outputs": {
               "name": "vm-test-vlan",
               "namespace": "",
-              "resourceVersion": "5874",
-              "uid": "9ba4c71b-19db-4135-b0d0-5ef810d7de9c"
+              "resourceVersion": "6372",
+              "uid": "26de9dcf-0f06-4ef4-8c69-e9e0bda43e54"
             }
           },
           {
@@ -4372,15 +4384,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4400,8 +4412,8 @@
             "outputs": {
               "name": "vm-test-delete",
               "namespace": "",
-              "resourceVersion": "5886",
-              "uid": "558e4582-27fb-45ed-b522-ee534f23d9ca"
+              "resourceVersion": "6386",
+              "uid": "4c111d62-a779-4464-b6a3-49e2b615ca34"
             }
           },
           {
@@ -4411,8 +4423,8 @@
             "outputs": {
               "name": "deleted-vm",
               "namespace": "vm-test-delete",
-              "resourceVersion": "5895",
-              "uid": "b7beec0c-fcf1-46a8-8f20-e60626a8d512"
+              "resourceVersion": "6392",
+              "uid": "93f295b3-3a1d-4c89-948f-89bba6d31fa3"
             }
           }
         ],
@@ -4474,15 +4486,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4502,8 +4514,8 @@
             "outputs": {
               "name": "vm-test-filesystems",
               "namespace": "",
-              "resourceVersion": "5913",
-              "uid": "a8d06446-86b5-45fc-bfd8-7303e4f28b3b"
+              "resourceVersion": "6410",
+              "uid": "67edc215-ee02-42fd-963f-57d8a66204b9"
             }
           },
           {
@@ -4513,8 +4525,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-filesystems",
-              "resourceVersion": "5917",
-              "uid": "9d3f3788-1d15-475e-86cd-6a3872e6a98a"
+              "resourceVersion": "6415",
+              "uid": "5ff88c73-99c8-42d9-85b8-1b82f859a9c9"
             }
           },
           {
@@ -4586,15 +4598,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4614,8 +4626,8 @@
             "outputs": {
               "name": "vm-test-ip-address",
               "namespace": "",
-              "resourceVersion": "6212",
-              "uid": "e322b13a-096c-47bd-8830-06e578ac4b4b"
+              "resourceVersion": "6738",
+              "uid": "7a1611fa-f359-4c25-8a50-6819be1884a7"
             }
           },
           {
@@ -4625,8 +4637,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-ip-address",
-              "resourceVersion": "6216",
-              "uid": "a87e3dc8-91b1-42d9-b195-6f2d6d980438"
+              "resourceVersion": "6742",
+              "uid": "cde40545-c955-41d3-922e-5150e224629b"
             }
           },
           {
@@ -4698,15 +4710,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4726,8 +4738,8 @@
             "outputs": {
               "name": "vm-test-os-info",
               "namespace": "",
-              "resourceVersion": "6454",
-              "uid": "e267b8df-0816-4b3a-a572-81dc3327bc85"
+              "resourceVersion": "6987",
+              "uid": "1d2301c8-d7e7-4259-8aef-f79d435de8fa"
             }
           },
           {
@@ -4737,8 +4749,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-os-info",
-              "resourceVersion": "6460",
-              "uid": "d392daa6-07d9-49f2-97df-408820823a02"
+              "resourceVersion": "6992",
+              "uid": "22ca8fe0-f30d-44bc-b9b9-344f969b52b6"
             }
           },
           {
@@ -4962,15 +4974,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -4990,8 +5002,8 @@
             "outputs": {
               "name": "vmt-test-inspect",
               "namespace": "",
-              "resourceVersion": "6744",
-              "uid": "8187f2bb-be02-4789-b2c3-6ad3b175045e"
+              "resourceVersion": "7281",
+              "uid": "e5ae3122-e2a3-43fe-89a1-8fd12f2c505a"
             }
           },
           {
@@ -5062,15 +5074,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5090,8 +5102,8 @@
             "outputs": {
               "name": "vmt-test-list",
               "namespace": "",
-              "resourceVersion": "6752",
-              "uid": "9e3e1170-f81d-4332-b441-19dc1911c436"
+              "resourceVersion": "7290",
+              "uid": "f6fad077-5511-4316-bb28-d4918c47724c"
             }
           },
           {
@@ -5162,15 +5174,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5190,8 +5202,8 @@
             "outputs": {
               "name": "vm-test-users",
               "namespace": "",
-              "resourceVersion": "6763",
-              "uid": "8bfddd1f-15d9-4819-b66c-4de935a81c8d"
+              "resourceVersion": "7302",
+              "uid": "db7c8f87-5adb-4156-af98-e25cc43f8840"
             }
           },
           {
@@ -5201,8 +5213,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-users",
-              "resourceVersion": "6766",
-              "uid": "2f9068f4-5dc1-4f12-855a-b1e961ac79b4"
+              "resourceVersion": "7305",
+              "uid": "87067236-107c-4d17-bdfd-4e2c2220bcac"
             }
           },
           {
@@ -5274,15 +5286,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5302,8 +5314,8 @@
             "outputs": {
               "name": "vm-test-pause",
               "namespace": "",
-              "resourceVersion": "7047",
-              "uid": "fd471ac1-cc7e-492a-9ec8-feef5fcfb714"
+              "resourceVersion": "7597",
+              "uid": "4c2b126c-c4e1-443f-9a41-c07777a2388d"
             }
           },
           {
@@ -5313,8 +5325,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-pause",
-              "resourceVersion": "7056",
-              "uid": "f7dcbb3e-dc9d-4ed6-96d9-f71aabdb7f9c"
+              "resourceVersion": "7603",
+              "uid": "d164cce0-0062-49de-b3d5-fa5c19fc815c"
             }
           },
           {
@@ -5353,6 +5365,108 @@
       }
     },
     {
+      "taskName": "restart-vm-with-run-policy",
+      "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kubevirt/restart-vm-with-run-policy/task.yaml",
+      "taskPassed": false,
+      "taskOutput": "",
+      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
+      "agentExecutionError": true,
+      "difficulty": "medium",
+      "totalRuns": 1,
+      "assertionResults": {
+        "toolsUsed": {
+          "passed": false,
+          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+        },
+        "minToolCalls": {
+          "passed": false,
+          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+        },
+        "maxToolCalls": {
+          "passed": true
+        }
+      },
+      "allAssertionsPassed": false,
+      "callHistory": {
+        "ToolCalls": null,
+        "ResourceReads": null,
+        "PromptGets": null
+      },
+      "tokenEstimate": {
+        "inputTokens": 6280,
+        "outputTokens": 0,
+        "totalTokens": 6280,
+        "promptTokens": 0,
+        "messageTokens": 0,
+        "thinkingTokens": 0,
+        "toolInputTokens": 0,
+        "toolOutputTokens": 0,
+        "mcpSchemaTokens": 6280,
+        "promptGetInputTokens": 0,
+        "promptGetOutputTokens": 0,
+        "resourceInputTokens": 0,
+        "resourceOutputTokens": 0
+      },
+      "setupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Namespace/vm-test-restart-policy not found (ignored)"
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created Namespace/vm-test-restart-policy",
+            "outputs": {
+              "name": "vm-test-restart-policy",
+              "namespace": "",
+              "resourceVersion": "7724",
+              "uid": "f880a19c-5e63-43ba-acfb-3d4569758f6b"
+            }
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created VirtualMachine/config-server-vm",
+            "outputs": {
+              "name": "config-server-vm",
+              "namespace": "vm-test-restart-policy",
+              "resourceVersion": "7725",
+              "uid": "fecf43f3-00ad-42fe-989a-97bcb3625943"
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      },
+      "agentOutput": {
+        "Steps": [
+          {
+            "type": "agent",
+            "success": false,
+            "outputs": {
+              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            },
+            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+          }
+        ],
+        "Success": false,
+        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+      },
+      "cleanupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Deleted Namespace/vm-test-restart-policy"
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      }
+    },
+    {
       "taskName": "restore-vm",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kubevirt/restore-vm/task.yaml",
       "taskPassed": false,
@@ -5381,15 +5495,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5409,8 +5523,8 @@
             "outputs": {
               "name": "vm-test-restore",
               "namespace": "",
-              "resourceVersion": "7178",
-              "uid": "0de9c2be-abb7-4fac-b3ea-16ce4217dbab"
+              "resourceVersion": "7741",
+              "uid": "c04d0f2a-c352-430f-bf0c-511e3d36cc2c"
             }
           },
           {
@@ -5420,8 +5534,8 @@
             "outputs": {
               "name": "restore-test-vm",
               "namespace": "vm-test-restore",
-              "resourceVersion": "7181",
-              "uid": "38b6d9ad-e5e9-46a3-a871-a479a6cf0aff"
+              "resourceVersion": "7745",
+              "uid": "3d869678-9f23-4e00-a85a-5d48610585bc"
             }
           },
           {
@@ -5431,8 +5545,8 @@
             "outputs": {
               "name": "restore-snapshot",
               "namespace": "vm-test-restore",
-              "resourceVersion": "7183",
-              "uid": "cdf5b15a-c779-4f92-8e16-21c79cfa7c73"
+              "resourceVersion": "7747",
+              "uid": "ef5d8602-0953-4162-9214-f4c7e6e1b16d"
             }
           },
           {
@@ -5491,6 +5605,210 @@
       }
     },
     {
+      "taskName": "set-run-strategy-once",
+      "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kubevirt/set-run-strategy-once/task.yaml",
+      "taskPassed": false,
+      "taskOutput": "",
+      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
+      "agentExecutionError": true,
+      "difficulty": "easy",
+      "totalRuns": 1,
+      "assertionResults": {
+        "toolsUsed": {
+          "passed": false,
+          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+        },
+        "minToolCalls": {
+          "passed": false,
+          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+        },
+        "maxToolCalls": {
+          "passed": true
+        }
+      },
+      "allAssertionsPassed": false,
+      "callHistory": {
+        "ToolCalls": null,
+        "ResourceReads": null,
+        "PromptGets": null
+      },
+      "tokenEstimate": {
+        "inputTokens": 6280,
+        "outputTokens": 0,
+        "totalTokens": 6280,
+        "promptTokens": 0,
+        "messageTokens": 0,
+        "thinkingTokens": 0,
+        "toolInputTokens": 0,
+        "toolOutputTokens": 0,
+        "mcpSchemaTokens": 6280,
+        "promptGetInputTokens": 0,
+        "promptGetOutputTokens": 0,
+        "resourceInputTokens": 0,
+        "resourceOutputTokens": 0
+      },
+      "setupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Namespace/vm-test-run-once not found (ignored)"
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created Namespace/vm-test-run-once",
+            "outputs": {
+              "name": "vm-test-run-once",
+              "namespace": "",
+              "resourceVersion": "7789",
+              "uid": "f3893c8c-a577-4c81-89cf-e7d8c4740815"
+            }
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created VirtualMachine/batch-job-vm",
+            "outputs": {
+              "name": "batch-job-vm",
+              "namespace": "vm-test-run-once",
+              "resourceVersion": "7793",
+              "uid": "e44c316e-5a38-48fb-8a51-21ad9b786e24"
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      },
+      "agentOutput": {
+        "Steps": [
+          {
+            "type": "agent",
+            "success": false,
+            "outputs": {
+              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            },
+            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+          }
+        ],
+        "Success": false,
+        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+      },
+      "cleanupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Deleted Namespace/vm-test-run-once"
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      }
+    },
+    {
+      "taskName": "set-run-strategy-rerun-on-failure",
+      "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kubevirt/set-run-strategy-rerun-on-failure/task.yaml",
+      "taskPassed": false,
+      "taskOutput": "",
+      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
+      "agentExecutionError": true,
+      "difficulty": "medium",
+      "totalRuns": 1,
+      "assertionResults": {
+        "toolsUsed": {
+          "passed": false,
+          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+        },
+        "minToolCalls": {
+          "passed": false,
+          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+        },
+        "maxToolCalls": {
+          "passed": true
+        }
+      },
+      "allAssertionsPassed": false,
+      "callHistory": {
+        "ToolCalls": null,
+        "ResourceReads": null,
+        "PromptGets": null
+      },
+      "tokenEstimate": {
+        "inputTokens": 6280,
+        "outputTokens": 0,
+        "totalTokens": 6280,
+        "promptTokens": 0,
+        "messageTokens": 0,
+        "thinkingTokens": 0,
+        "toolInputTokens": 0,
+        "toolOutputTokens": 0,
+        "mcpSchemaTokens": 6280,
+        "promptGetInputTokens": 0,
+        "promptGetOutputTokens": 0,
+        "resourceInputTokens": 0,
+        "resourceOutputTokens": 0
+      },
+      "setupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Namespace/vm-test-rerun-on-failure not found (ignored)"
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created Namespace/vm-test-rerun-on-failure",
+            "outputs": {
+              "name": "vm-test-rerun-on-failure",
+              "namespace": "",
+              "resourceVersion": "7800",
+              "uid": "8636648b-15f6-4151-811b-3f82dd2889d5"
+            }
+          },
+          {
+            "type": "kubernetes.create",
+            "success": true,
+            "message": "Created VirtualMachine/app-server-vm",
+            "outputs": {
+              "name": "app-server-vm",
+              "namespace": "vm-test-rerun-on-failure",
+              "resourceVersion": "7804",
+              "uid": "a0e95765-92f0-4bec-91b2-4eb76143abba"
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      },
+      "agentOutput": {
+        "Steps": [
+          {
+            "type": "agent",
+            "success": false,
+            "outputs": {
+              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            },
+            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+          }
+        ],
+        "Success": false,
+        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+      },
+      "cleanupOutput": {
+        "Steps": [
+          {
+            "type": "kubernetes.delete",
+            "success": true,
+            "message": "Deleted Namespace/vm-test-rerun-on-failure"
+          }
+        ],
+        "Success": true,
+        "Error": ""
+      }
+    },
+    {
       "taskName": "snapshot-vm",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kubevirt/snapshot-vm/task.yaml",
       "taskPassed": false,
@@ -5519,15 +5837,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5547,8 +5865,8 @@
             "outputs": {
               "name": "vm-test-snapshot",
               "namespace": "",
-              "resourceVersion": "7209",
-              "uid": "79d280d0-18c0-4320-9160-d0d12d5b6bd4"
+              "resourceVersion": "7814",
+              "uid": "1ef5a419-bd60-47ef-b94b-a2c080bc1880"
             }
           },
           {
@@ -5558,8 +5876,8 @@
             "outputs": {
               "name": "snapshot-test-vm",
               "namespace": "vm-test-snapshot",
-              "resourceVersion": "7215",
-              "uid": "9abf8988-d6dc-42f4-81ac-237e85607db5"
+              "resourceVersion": "7817",
+              "uid": "eb0c091b-7fff-4ab3-93fa-f21f4cc26d5d"
             }
           }
         ],
@@ -5631,15 +5949,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5659,8 +5977,8 @@
             "outputs": {
               "name": "vmt-test-params",
               "namespace": "",
-              "resourceVersion": "7235",
-              "uid": "e8c61a0e-28bd-4376-b3a7-53078fafe4c2"
+              "resourceVersion": "7836",
+              "uid": "9198df95-4edc-4f19-8a09-ea4fddea9ff4"
             }
           },
           {
@@ -5736,15 +6054,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5764,8 +6082,8 @@
             "outputs": {
               "name": "vm-test-troubleshoot",
               "namespace": "",
-              "resourceVersion": "7245",
-              "uid": "c38c0075-908d-407c-ab47-4743b1839369"
+              "resourceVersion": "7857",
+              "uid": "079b04bd-176b-4881-a490-913fc4dae0e7"
             }
           },
           {
@@ -5775,8 +6093,8 @@
             "outputs": {
               "name": "broken-vm",
               "namespace": "vm-test-troubleshoot",
-              "resourceVersion": "7248",
-              "uid": "1121af48-dcf1-4b20-aab9-e4a8e7b06fe9"
+              "resourceVersion": "7866",
+              "uid": "01ae34c9-4d3b-464a-8531-f0b5414961aa"
             }
           },
           {
@@ -5853,15 +6171,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5881,8 +6199,8 @@
             "outputs": {
               "name": "vm-test-troubleshoot-ci",
               "namespace": "",
-              "resourceVersion": "7350",
-              "uid": "a023b5a0-232e-4ffb-b65c-e38040759b6b"
+              "resourceVersion": "7990",
+              "uid": "b2a3494d-54b8-4f8d-9b8f-6806f27f276f"
             }
           },
           {
@@ -5892,8 +6210,8 @@
             "outputs": {
               "name": "crashloop-vm",
               "namespace": "vm-test-troubleshoot-ci",
-              "resourceVersion": "7355",
-              "uid": "cef25180-a5b3-4b6d-a87b-4fbb5c7013ad"
+              "resourceVersion": "7996",
+              "uid": "4392145d-e8d9-42d3-ba43-79f6d27056be"
             }
           },
           {
@@ -5965,15 +6283,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -5993,8 +6311,8 @@
             "outputs": {
               "name": "vm-test-troubleshoot-sc",
               "namespace": "",
-              "resourceVersion": "7796",
-              "uid": "d93cea48-ef8f-4f43-897a-f74f208934bf"
+              "resourceVersion": "8445",
+              "uid": "65bfb30b-7094-4c7b-b0b4-2531ef0e4797"
             }
           },
           {
@@ -6004,8 +6322,8 @@
             "outputs": {
               "name": "broken-sc-vm",
               "namespace": "vm-test-troubleshoot-sc",
-              "resourceVersion": "7802",
-              "uid": "c8c2193d-dd0e-43e1-b109-6bd8a6770e4d"
+              "resourceVersion": "8452",
+              "uid": "0179bef7-6fdb-49ae-9234-916a7437b999"
             }
           },
           {
@@ -6073,8 +6391,8 @@
             "outputs": {
               "name": "vm-test-unpause",
               "namespace": "",
-              "resourceVersion": "7931",
-              "uid": "8794dc73-7429-4403-9836-9c8033c79e60"
+              "resourceVersion": "8587",
+              "uid": "32beea46-2da5-4de5-a77f-5f601751e478"
             }
           },
           {
@@ -6084,8 +6402,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-unpause",
-              "resourceVersion": "7933",
-              "uid": "0f3022b9-273d-434e-943f-157709be7e76"
+              "resourceVersion": "8593",
+              "uid": "d50c96ec-110c-4028-aa33-b5b9bc74bf04"
             }
           },
           null
@@ -6123,15 +6441,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -6151,8 +6469,8 @@
             "outputs": {
               "name": "vm-test-instancetype-update",
               "namespace": "",
-              "resourceVersion": "8299",
-              "uid": "35aa8dcb-077d-4acc-bf2b-591376d9bd08"
+              "resourceVersion": "8953",
+              "uid": "ffd708a6-935b-4f9a-bf42-4d99b1bf4119"
             }
           },
           {
@@ -6162,8 +6480,8 @@
             "outputs": {
               "name": "fedora-vm",
               "namespace": "vm-test-instancetype-update",
-              "resourceVersion": "8302",
-              "uid": "891873a4-02d9-46e0-89f1-d3a8a6988306"
+              "resourceVersion": "8956",
+              "uid": "3f49a1c6-84ea-4b08-a81e-b64b595ff95d"
             }
           }
         ],
@@ -6230,15 +6548,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -6258,8 +6576,8 @@
             "outputs": {
               "name": "vm-test-update",
               "namespace": "",
-              "resourceVersion": "8317",
-              "uid": "3fd9df43-f8ed-430d-83e8-6e53aa30d50b"
+              "resourceVersion": "8968",
+              "uid": "8964d20a-2631-42c2-84a1-c215e99bcc1d"
             }
           },
           {
@@ -6269,8 +6587,8 @@
             "outputs": {
               "name": "test-vm-update",
               "namespace": "vm-test-update",
-              "resourceVersion": "8321",
-              "uid": "77772066-173a-4c27-bb8c-d8f934e4a9f1"
+              "resourceVersion": "8972",
+              "uid": "d8e4e439-1307-40a3-9a0e-aeceb2d3bf3a"
             }
           }
         ],
@@ -6337,15 +6655,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -6365,8 +6683,8 @@
             "outputs": {
               "name": "vm-test-console-screenshot",
               "namespace": "",
-              "resourceVersion": "8331",
-              "uid": "042ea019-2ba5-4a13-ac83-4b1d3493d0ca"
+              "resourceVersion": "8986",
+              "uid": "1bff9063-6fd9-4f4f-a60e-42be44d56ccb"
             }
           },
           {
@@ -6376,8 +6694,8 @@
             "outputs": {
               "name": "test-vm",
               "namespace": "vm-test-console-screenshot",
-              "resourceVersion": "8338",
-              "uid": "700286f6-1af0-48e8-91da-7d2f5f4ba635"
+              "resourceVersion": "8989",
+              "uid": "1f8756fb-5d47-4e2d-b025-e901a47e7686"
             }
           },
           {
@@ -6444,15 +6762,15 @@
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 6199,
+        "inputTokens": 6280,
         "outputTokens": 0,
-        "totalTokens": 6199,
+        "totalTokens": 6280,
         "promptTokens": 0,
         "messageTokens": 0,
         "thinkingTokens": 0,
         "toolInputTokens": 0,
         "toolOutputTokens": 0,
-        "mcpSchemaTokens": 6199,
+        "mcpSchemaTokens": 6280,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
@@ -6472,8 +6790,8 @@
             "outputs": {
               "name": "vm-test-guest-info",
               "namespace": "",
-              "resourceVersion": "8420",
-              "uid": "f8fc47e4-0db7-47f1-9440-ab0e48ab6f11"
+              "resourceVersion": "9074",
+              "uid": "f7b06cb3-599a-4f73-b8d1-eafcc7343765"
             }
           },
           {
@@ -6483,8 +6801,8 @@
             "outputs": {
               "name": "test-vm-with-agent",
               "namespace": "vm-test-guest-info",
-              "resourceVersion": "8423",
-              "uid": "43fa56bc-576b-4436-b890-815213cd78db"
+              "resourceVersion": "9077",
+              "uid": "d3c8ba09-88fe-4a6e-acf2-2e54acc0aa5c"
             }
           },
           {
