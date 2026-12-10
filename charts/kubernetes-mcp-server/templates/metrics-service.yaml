@@ -8,7 +8,7 @@ metadata:
   labels:
     {{- include "kubernetes-mcp-server.labels" . | nindent 4 }}
     app.kubernetes.io/component: metrics
-  {{- with .Values.metricsService.annotations }}
+  {{- with .Values.metrics.service.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -19,7 +19,7 @@ spec:
       targetPort: {{ if $metricsPort }}metrics{{ else }}http{{ end }}
       protocol: TCP
       name: metrics
-    {{- with .Values.metricsService.extraPorts }}
+    {{- with .Values.metrics.service.extraPorts }}
     {{- tpl (toYaml .) $ | nindent 4 }}
     {{- end }}
   selector:

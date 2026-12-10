@@ -1,6 +1,6 @@
 # Test values for the separate metrics port and a proxy sidecar's metrics:
 # config.metrics_port adds a `metrics` container port that the metrics Service
-# targets; metricsService.extraPorts and metrics.serviceMonitor.extraEndpoints
+# targets; metrics.service.extraPorts and metrics.serviceMonitor.extraEndpoints
 # expose and scrape a sidecar's metrics port. The application Service is a
 # LoadBalancer, which must not carry any of the metrics ports.
 
@@ -19,14 +19,13 @@ service:
       targetPort: proxy-grpc
       protocol: TCP
 
-metricsService:
-  extraPorts:
-    - name: proxy-metrics
-      port: 9901
-      targetPort: proxy-metrics
-      protocol: TCP
-
 metrics:
+  service:
+    extraPorts:
+      - name: proxy-metrics
+        port: 9901
+        targetPort: proxy-metrics
+        protocol: TCP
   serviceMonitor:
     enabled: true
     extraEndpoints:

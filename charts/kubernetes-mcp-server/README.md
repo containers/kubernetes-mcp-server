@@ -132,7 +132,7 @@ Each container accepts any valid Kubernetes container field including `image`, `
 
 `metrics.serviceMonitor.enabled` creates a ClusterIP Service named `<fullname>-metrics` and scrapes `/metrics` through it. It is separate from the application Service, so `service.type: LoadBalancer` or `NodePort` never exposes the metrics endpoint. Its `metrics` port targets the container's `http` port, or the separate metrics server when `config.metrics_port` is set.
 
-The metrics Service doesn't go through `service.targetPort`, so a proxy sidecar isn't in the scrape path. When the server sits behind such a proxy with `bind_address` on loopback, set `config.metrics_port` and `config.metrics_bind_address` so the separate metrics server stays reachable; it never serves TLS, so the ServiceMonitor scrapes it over plain HTTP. A sidecar's own metrics can be exposed with `metricsService.extraPorts` and scraped with `metrics.serviceMonitor.extraEndpoints`:
+The metrics Service doesn't go through `service.targetPort`, so a proxy sidecar isn't in the scrape path. When the server sits behind such a proxy with `bind_address` on loopback, set `config.metrics_port` and `config.metrics_bind_address` so the separate metrics server stays reachable; it never serves TLS, so the ServiceMonitor scrapes it over plain HTTP. A sidecar's own metrics can be exposed with `metrics.service.extraPorts` and scraped with `metrics.serviceMonitor.extraEndpoints`:
 
 ```yaml
 config:
@@ -141,12 +141,12 @@ config:
   metrics_bind_address: "0.0.0.0"
 service:
   targetPort: proxy
-metricsService:
-  extraPorts:
-    - name: proxy-metrics
-      port: 9901
-      targetPort: proxy-metrics
 metrics:
+  service:
+    extraPorts:
+      - name: proxy-metrics
+        port: 9901
+        targetPort: proxy-metrics
   serviceMonitor:
     enabled: true
     extraEndpoints:
@@ -178,7 +178,7 @@ See [Server Settings](https://github.com/containers/kubernetes-mcp-server/blob/m
 | ingress | object | `{"annotations":{},"className":"","enabled":true,"host":"","hosts":null,"path":"/","pathType":"ImplementationSpecific","termination":"edge","tls":null}` | This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/ |
 | initContainers | list | `[]` | Init containers to run before the main container starts. Each container is defined as a complete container spec. Supports tpl for templating. |
 | livenessProbe | object | `{"httpGet":{"path":"/healthz","port":"http"}}` | Liveness and readiness probes for the container. |
-| metrics | object | `{"prometheusRule":{"additionalRules":[],"annotations":{},"defaultRules":{"enabled":true},"enabled":false,"labels":{}},"serviceMonitor":{"annotations":{},"enabled":false,"extraEndpoints":[],"interval":"","labels":{},"metricRelabelings":[],"relabelings":[],"scheme":"","scrapeTimeout":"","tlsConfig":{}}}` | Metrics and monitoring configuration |
+| metrics | object | `{"prometheusRule":{"additionalRules":[],"annotations":{},"defaultRules":{"enabled":true},"enabled":false,"labels":{}},"service":{"annotations":{},"extraPorts":[]},"serviceMonitor":{"annotations":{},"enabled":false,"extraEndpoints":[],"interval":"","labels":{},"metricRelabelings":[],"relabelings":[],"scheme":"","scrapeTimeout":"","tlsConfig":{}}}` | Metrics and monitoring configuration |
 | metrics.prometheusRule | object | `{"additionalRules":[],"annotations":{},"defaultRules":{"enabled":true},"enabled":false,"labels":{}}` | PrometheusRule configuration for recording rules Recording rules aggregate high-cardinality metrics for efficient querying and Telemeter compatibility |
 | metrics.prometheusRule.additionalRules | list | `[]` | Additional custom recording rules (appended to default rules if enabled) Example: additionalRules:   - name: custom-mcp-rules     rules:       - record: my_custom_metric         expr: sum(some_metric) |
 | metrics.prometheusRule.annotations | object | `{}` | Annotations for the PrometheusRule |
@@ -186,10 +186,13 @@ See [Server Settings](https://github.com/containers/kubernetes-mcp-server/blob/m
 | metrics.prometheusRule.defaultRules.enabled | bool | `true` | Enable default recording rules that aggregate MCP metrics These rules create aggregates at two levels:  Cluster-level (for Telemeter): - cluster:k8s_mcp_tool_calls:sum - Total tool calls across all tools - cluster:k8s_mcp_tool_errors:sum - Total tool errors across all tools - cluster:k8s_mcp_http_requests:sum - Total HTTP requests  Namespace-level (for multi-tenant RBAC, grouped by namespace label): - namespace:k8s_mcp_tool_calls:sum - Tool calls by namespace - namespace:k8s_mcp_tool_errors:sum - Tool errors by namespace - namespace:k8s_mcp_http_requests:sum - HTTP requests by namespace |
 | metrics.prometheusRule.enabled | bool | `false` | Enable PrometheusRule for recording rules |
 | metrics.prometheusRule.labels | object | `{}` | Additional labels for the PrometheusRule |
+| metrics.service | object | `{"annotations":{},"extraPorts":[]}` | ClusterIP Service that `metrics.serviceMonitor` scrapes, rendered only when the ServiceMonitor is enabled and kept apart from `service` so `service.type` never exposes the metrics endpoints. Its `metrics` port targets `config.metrics_port` when set, otherwise the container's `http` port. |
+| metrics.service.annotations | object | `{}` | Annotations to add to the metrics Service |
+| metrics.service.extraPorts | list | `[]` | Additional metrics Service ports, e.g. a sidecar's metrics port to scrape with `metrics.serviceMonitor.extraEndpoints` |
 | metrics.serviceMonitor | object | `{"annotations":{},"enabled":false,"extraEndpoints":[],"interval":"","labels":{},"metricRelabelings":[],"relabelings":[],"scheme":"","scrapeTimeout":"","tlsConfig":{}}` | ServiceMonitor configuration for Prometheus Operator monitoring |
 | metrics.serviceMonitor.annotations | object | `{}` | Annotations for the ServiceMonitor |
 | metrics.serviceMonitor.enabled | bool | `false` | Enable ServiceMonitor for Prometheus scraping |
-| metrics.serviceMonitor.extraEndpoints | list | `[]` | Additional ServiceMonitor endpoints, e.g. for a sidecar port listed in `metricsService.extraPorts` |
+| metrics.serviceMonitor.extraEndpoints | list | `[]` | Additional ServiceMonitor endpoints, e.g. for a sidecar port listed in `metrics.service.extraPorts` |
 | metrics.serviceMonitor.interval | string | `""` | Scrape interval (e.g., "30s", "1m") |
 | metrics.serviceMonitor.labels | object | `{}` | Additional labels for the ServiceMonitor (useful for prometheus-operator serviceMonitorSelector) |
 | metrics.serviceMonitor.metricRelabelings | list | `[]` | Metric relabeling rules |
@@ -197,9 +200,6 @@ See [Server Settings](https://github.com/containers/kubernetes-mcp-server/blob/m
 | metrics.serviceMonitor.scheme | string | `""` | Scheme to use for scraping (http or https) |
 | metrics.serviceMonitor.scrapeTimeout | string | `""` | Scrape timeout (e.g., "10s") |
 | metrics.serviceMonitor.tlsConfig | object | `{}` | TLS configuration for scraping |
-| metricsService | object | `{"annotations":{},"extraPorts":[]}` | ClusterIP Service that `metrics.serviceMonitor` scrapes, rendered only when the ServiceMonitor is enabled and kept apart from `service` so `service.type` never exposes the metrics endpoints. Its `metrics` port targets `config.metrics_port` when set, otherwise the container's `http` port. |
-| metricsService.annotations | object | `{}` | Annotations to add to the metrics Service |
-| metricsService.extraPorts | list | `[]` | Additional metrics Service ports, e.g. a sidecar's metrics port to scrape with `metrics.serviceMonitor.extraEndpoints` |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | openshift | bool | `false` | Enable OpenShift specific features |
@@ -219,7 +219,7 @@ See [Server Settings](https://github.com/containers/kubernetes-mcp-server/blob/m
 | securityContext | object | `{}` | Define the Security Context for the Container |
 | service | object | `{"annotations":{},"extraPorts":[],"port":8080,"targetPort":"http","type":"ClusterIP"}` | This is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/ |
 | service.annotations | object | `{}` | Annotations to add to the service |
-| service.extraPorts | list | `[]` | Additional Service ports, e.g. another port of a proxy sidecar. These follow `service.type`; put metrics ports in `metricsService.extraPorts`. |
+| service.extraPorts | list | `[]` | Additional Service ports, e.g. another port of a proxy sidecar. These follow `service.type`; put metrics ports in `metrics.service.extraPorts`. |
 | service.port | int | `8080` | This sets the ports more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports |
 | service.targetPort | string | `"http"` | Target port for the service. Useful when deploying with a proxy sidecar or exposing a different port. Set this to the sidecar's port to route traffic through the proxy before reaching the main container. |
 | service.type | string | `"ClusterIP"` | This sets the service type more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types |
