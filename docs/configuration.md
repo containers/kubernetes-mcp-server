@@ -631,10 +631,14 @@ allows queries in any namespace without forwarding Kubernetes credentials. To
 query a gateway that requires a bearer token, set `allowed_namespaces` to
 explicit namespace names or configure `loki_url` or `tempo_url`.
 
-Queries against discovered instances use Service DNS in the selected namespace.
-For Route access, set `loki_url` or `tempo_url` to the HTTPS endpoint. The `use_route` option still
-applies to instance listing. Backend URLs must point directly to the endpoint
-because Loki and Tempo requests do not follow redirects.
+Leave `use_route` off to query a discovered instance over Service DNS. To query
+through an OpenShift Route, set `loki_url` or `tempo_url` to the trusted HTTPS
+endpoint. Backend URLs must point directly to the endpoint because Loki and Tempo
+requests do not follow redirects.
+
+For `loki_list_instances`, `use_route` selects the endpoint URL shown when a
+Route is available. `tempo_list_instances` returns instance metadata without an
+endpoint URL, so `use_route` has no practical effect on its output.
 
 `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, `disabled_tools`, `denied_resources`, `confirmation_rules`, `confirmation_fallback`, and the RBAC pre-check inside `validation_enabled` are best-effort guardrails. They narrow what an MCP client is offered or reject some calls before they are sent. They do not change the cluster permissions of the identity the server authenticates as.
 
