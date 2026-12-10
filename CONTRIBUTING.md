@@ -16,7 +16,8 @@ Before opening a series of related issues or pull requests, propose the scope in
 
 AI tools may help you investigate problems, understand the codebase, write code, and run tests. You are responsible for checking their output and understanding the contributions you submit. Disclose AI assistance in your issue, PR, or review, including how it was used.
 
-Write issue reports, PR descriptions, review comments, and responses to feedback in your own words. Explain the problem, its practical impact, and your reasoning concisely. Code snippets, logs, and other diagnostic output can be included as supporting evidence. Do not have an agent open issues, post reviews, or conduct discussions on your behalf. We want to collaborate with the person making the contribution, rather than evaluate a stream of generated reports or responses.
+When writing issue reports, PR descriptions, review comments, and responses feedback, please try to leave some evidence that you understand what you're writing rather than
+just proxying for an LLM. Having an agent help with wordsmithing, examples, code snippets, etc. is acceptable, but do not use AI as a replacement for your brain.
 
 Maintainers are exempt from these AI-specific requirements because they have established trust within the project and demonstrated judgment in using these tools. They remain accountable for the quality of their contributions and their impact on other contributors and maintainers.
 
