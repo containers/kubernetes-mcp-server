@@ -59,6 +59,19 @@ func (s *PodsTopSuite) TestPodsTopMetricsAvailable() {
 		w.Header().Set("Content-Type", "application/json")
 		// Pod Metrics from all namespaces
 		if req.URL.Path == "/apis/metrics.k8s.io/v1beta1/pods" {
+			// Pod Metrics from all namespaces with pod-1 pod name (pod-10 checks the exact-name filter)
+			if req.URL.Query().Get("fieldSelector") == "metadata.name=pod-1" {
+				_, _ = w.Write([]byte(`{"kind":"PodMetricsList","apiVersion":"metrics.k8s.io/v1beta1","items":[` +
+					`{"metadata":{"name":"pod-1","namespace":"default"},"containers":[{"name":"container-1","usage":{"cpu":"12m","memory":"24Mi","swap":"36Mi"}}]},` +
+					`{"metadata":{"name":"pod-1","namespace":"ns-1"},"containers":[{"name":"container-1","usage":{"cpu":"14m","memory":"28Mi","swap":"42Mi"}}]},` +
+					`{"metadata":{"name":"pod-10","namespace":"ns-2"},"containers":[{"name":"container-1","usage":{"cpu":"99m","memory":"99Mi","swap":"99Mi"}}]}` +
+					`]}`))
+				return
+			}
+			if req.URL.Query().Get("fieldSelector") == "metadata.name=no-such-pod" {
+				_, _ = w.Write([]byte(`{"kind":"PodMetricsList","apiVersion":"metrics.k8s.io/v1beta1","items":[]}`))
+				return
+			}
 			if req.URL.Query().Get("labelSelector") == "app=pod-ns-5-42" {
 				_, _ = w.Write([]byte(`{"kind":"PodMetricsList","apiVersion":"metrics.k8s.io/v1beta1","items":[` +
 					`{"metadata":{"name":"pod-ns-5-42","namespace":"ns-5"},"containers":[{"name":"container-1","usage":{"cpu":"42m","memory":"42Mi","swap":"42Mi"}}]}` +
@@ -193,7 +206,7 @@ func (s *PodsTopSuite) TestPodsTopMetricsAvailable() {
 		s.Regexpf(expectedTotal, textContent, "expected total row '%s' not found in output:\n%s", expectedTotal.String(), textContent)
 	})
 
-	s.Run("pods_top(name=pod-1) returns pod metrics from configured namespace", func() {
+	s.Run("pods_top(name=pod-1) returns pod metrics for that name from all namespaces", func() {
 		result, err := s.CallTool("pods_top", map[string]interface{}{
 			"name": "pod-1",
 		})
@@ -202,8 +215,43 @@ func (s *PodsTopSuite) TestPodsTopMetricsAvailable() {
 		textContent := result.Content[0].(*mcp.TextContent).Text
 		s.Falsef(result.IsError, "call tool failed %v", textContent)
 
+		expectedRows := []string{
+			"default\\s+pod-1\\s+container-1\\s+12m\\s+24Mi\\s+36Mi",
+			"ns-1\\s+pod-1\\s+container-1\\s+14m\\s+28Mi\\s+42Mi",
+		}
+		for _, row := range expectedRows {
+			s.Regexpf(row, textContent, "expected row '%s' not found in output:\n%s", row, textContent)
+		}
+		s.NotContainsf(textContent, "pod-10", "unexpected pod pod-10 in output:\n%s", textContent)
+
+		expectedTotal := regexp.MustCompile(`(?m)^\s+26m\s+52Mi\s+78Mi\s*$`)
+		s.Regexpf(expectedTotal, textContent, "expected total row '%s' not found in output:\n%s", expectedTotal.String(), textContent)
+	})
+
+	s.Run("pods_top(all_namespaces=false,name=pod-1) returns pod metrics from configured namespace", func() {
+		result, err := s.CallTool("pods_top", map[string]interface{}{
+			"all_namespaces": false,
+			"name":           "pod-1",
+		})
+		s.Require().NotNil(result)
+		s.NoErrorf(err, "call tool failed %v", err)
+		textContent := result.Content[0].(*mcp.TextContent).Text
+		s.Falsef(result.IsError, "call tool failed %v", textContent)
+
 		expectedRow := regexp.MustCompile(`default\s+pod-1\s+container-1\s+11m\s+22Mi\s+33Mi`)
 		s.Regexpf(expectedRow, textContent, "expected row '%s' not found in output:\n%s", expectedRow.String(), textContent)
+		s.NotContainsf(textContent, "ns-1", "unexpected namespace ns-1 in output:\n%s", textContent)
+	})
+
+	s.Run("pods_top(name=no-such-pod) returns not found", func() {
+		result, err := s.CallTool("pods_top", map[string]interface{}{
+			"name": "no-such-pod",
+		})
+		s.Require().NotNil(result)
+		s.NoErrorf(err, "call tool failed %v", err)
+		s.Require().True(result.IsError, "call tool should have returned an error")
+		s.Containsf(result.Content[0].(*mcp.TextContent).Text, `pods.metrics.k8s.io "no-such-pod" not found`,
+			"call tool returned unexpected content: %s", result.Content[0].(*mcp.TextContent).Text)
 	})
 
 	s.Run("pods_top[label_selector=app=pod-ns-5-42] returns pod metrics from pods matching selector", func() {
