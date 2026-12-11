@@ -2,13 +2,17 @@ package logs
 
 import (
 	"context"
+	"sync"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
 )
 
 const ToolsetName = "observability/logs"
+
+var defaultConfigValidation sync.Once
 
 // Toolset implements the observability toolset for Loki.
 type Toolset struct{}
@@ -25,9 +29,13 @@ func (t *Toolset) GetDescription() string {
 
 func (t *Toolset) GetTools(ctx context.Context, toolsetContext api.ToolsetContext) []api.ServerTool {
 	if toolsetContext.Config != nil {
-		cfg := GetConfig(api.ToolHandlerParams{Context: ctx, Config: toolsetContext.Config})
-		if cfg.LokiURL == "" && !cfg.UseRoute && cfg.Resolver == nil {
-			toolcfg.WarnWildcardQueries(ctx, ToolsetName, cfg.AllowedNamespaces)
+		params := api.ToolHandlerParams{Context: ctx, Config: toolsetContext.Config}
+		if _, configured := toolcfg.From(params, ToolsetName); !configured {
+			defaultConfigValidation.Do(func() {
+				if err := GetConfig(params).ValidateWithContext(ctx); err != nil {
+					klogutil.FromContext(ctx).Error(err, "failed to validate default logs toolset config")
+				}
+			})
 		}
 	}
 	return []api.ServerTool{

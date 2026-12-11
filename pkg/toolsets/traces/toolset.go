@@ -2,13 +2,17 @@ package traces
 
 import (
 	"context"
+	"sync"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
 )
 
 const ToolsetName = "observability/traces"
+
+var defaultConfigValidation sync.Once
 
 // Toolset implements the observability toolset for Tempo.
 type Toolset struct{}
@@ -28,9 +32,13 @@ func (t *Toolset) GetDescription() string {
 // GetTools returns all tools provided by this toolset.
 func (t *Toolset) GetTools(ctx context.Context, toolsetContext api.ToolsetContext) []api.ServerTool {
 	if toolsetContext.Config != nil {
-		cfg := getToolsetConfig(api.ToolHandlerParams{Context: ctx, Config: toolsetContext.Config})
-		if cfg.TempoURL == "" && !cfg.UseRoute && cfg.Resolver == nil {
-			toolcfg.WarnWildcardQueries(ctx, ToolsetName, cfg.AllowedNamespaces)
+		params := api.ToolHandlerParams{Context: ctx, Config: toolsetContext.Config}
+		if _, configured := toolcfg.From(params, ToolsetName); !configured {
+			defaultConfigValidation.Do(func() {
+				if err := getToolsetConfig(params).ValidateWithContext(ctx); err != nil {
+					klogutil.FromContext(ctx).Error(err, "failed to validate default traces toolset config")
+				}
+			})
 		}
 	}
 	return []api.ServerTool{

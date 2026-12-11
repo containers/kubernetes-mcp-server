@@ -12,6 +12,10 @@ import (
 
 type ExtendedConfigParser func(ctx context.Context, primitive toml.Primitive, md toml.MetaData) (ExtendedConfig, error)
 
+type contextualExtendedConfig interface {
+	ValidateWithContext(context.Context) error
+}
+
 type extendedConfigRegistry struct {
 	parsers map[string]ExtendedConfigParser
 }
@@ -57,7 +61,12 @@ func (r *extendedConfigRegistry) parseMaps(ctx context.Context, table string, co
 			}
 		}
 
-		if err = extendedConfig.Validate(); err != nil {
+		if contextual, ok := extendedConfig.(contextualExtendedConfig); ok {
+			err = contextual.ValidateWithContext(ctx)
+		} else {
+			err = extendedConfig.Validate()
+		}
+		if err != nil {
 			return nil, fmt.Errorf("failed to validate extended config for '%s': %w", name, err)
 		}
 

@@ -59,6 +59,21 @@ var _ serverconfig.ExtendedConfig = (*Config)(nil)
 var defaultConfig = &Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
 
 func (c *Config) Validate() error {
+	return c.validate()
+}
+
+// ValidateWithContext validates the config and logs any wildcard namespace warning.
+func (c *Config) ValidateWithContext(ctx context.Context) error {
+	if err := c.validate(); err != nil {
+		return err
+	}
+	if c.TempoURL == "" {
+		toolcfg.WarnWildcardQueries(ctx, ToolsetName, c.AllowedNamespaces)
+	}
+	return nil
+}
+
+func (c *Config) validate() error {
 	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
 		return err
 	}
