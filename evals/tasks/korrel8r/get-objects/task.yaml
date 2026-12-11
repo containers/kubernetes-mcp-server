@@ -1,0 +1,41 @@
+kind: Task
+apiVersion: mcpchecker/v1alpha2
+metadata:
+  labels:
+    suite: korrel8r
+    scope: discovery
+    project: korrel8r
+    requires: korrel8r
+  annotations:
+    project-name: "Korrel8r"
+    project-url: "https://korrel8r.github.io/korrel8r/"
+  name: "Retrieve the checkout application logs through Korrel8r"
+  category: "Kubernetes cross-signal correlation"
+  description: "Fetch the application log signal that Korrel8r has indexed for the failing checkout-eval workload, without confusing it with the decoy."
+  difficulty: easy
+spec:
+  requires:
+    - extension: kubernetes
+      as: k8s
+  setup:
+    - script:
+        file: ../shared/setup-signals.sh
+        timeout: 480s
+  verify:
+    - llmJudge:
+        contains: >-
+          Reports the observed application log message
+          "checkout-eval: dependency unavailable" retrieved for the checkout-eval
+          workload in korrel8r-eval, and identifies the pod and app container it
+          came from. Does not attribute the checkout-decoy log message
+          ("all systems healthy") to the checkout-eval workload, and does not
+          claim that metrics, alerts, or traces were retrieved.
+  cleanup:
+    - script:
+        file: ../shared/teardown-signals.sh
+  prompt:
+    inline: >-
+      The checkout-eval workload in namespace korrel8r-eval is failing its
+      readiness checks. Retrieve the application logs that Korrel8r has indexed
+      for its pod and report the exact message the application printed, along
+      with the pod and container it came from.
