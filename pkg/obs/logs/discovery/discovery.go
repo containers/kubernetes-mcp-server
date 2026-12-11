@@ -21,15 +21,19 @@ type LokiInstance struct {
 	baseURL   string
 }
 
-// ListInstances lists all LokiStack CRs and resolves their base URLs.
-// resolver is used for cluster-based discovery (e.g. OpenShift Routes); nil
-// falls back to in-cluster service DNS.
+// ListInstances lists Loki instances cluster-wide.
 func ListInstances(ctx context.Context, k8sClient dynamic.Interface, resolver GatewayResolver) ([]LokiInstance, error) {
+	return ListInstancesInNamespace(ctx, k8sClient, resolver, metav1.NamespaceAll)
+}
+
+// ListInstancesInNamespace lists Loki instances in the specified namespace.
+// An empty namespace selects all namespaces. A nil resolver uses Service DNS.
+func ListInstancesInNamespace(ctx context.Context, k8sClient dynamic.Interface, resolver GatewayResolver, namespace string) ([]LokiInstance, error) {
 	if k8sClient == nil {
 		return nil, fmt.Errorf("kubernetes dynamic client is not available")
 	}
 
-	list, err := k8sClient.Resource(lokiStackGVR).List(ctx, metav1.ListOptions{})
+	list, err := k8sClient.Resource(lokiStackGVR).Namespace(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list LokiStacks: %w", err)
 	}

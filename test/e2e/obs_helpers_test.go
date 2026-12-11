@@ -119,6 +119,9 @@ alertmanager_url = "http://alertmanager-main.monitoring.svc:9093"
 func obsTracesConfig() string {
 	return `
 toolsets = ["observability/traces"]
+
+[toolset_configs."observability/traces"]
+allowed_namespaces = ["tracing"]
 `
 }
 
@@ -127,6 +130,9 @@ toolsets = ["observability/traces"]
 func obsLogsConfig() string {
 	return `
 toolsets = ["observability/logs"]
+
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["obs-loki"]
 `
 }
 
@@ -143,6 +149,12 @@ toolsets = ["observability/otelcol"]
 func obsAllConfig() string {
 	return `
 toolsets = ["observability/metrics", "observability/traces", "observability/logs", "observability/otelcol"]
+
+[toolset_configs."observability/traces"]
+allowed_namespaces = ["tracing"]
+
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["obs-loki"]
 
 [toolset_configs."observability/metrics"]
 prometheus_url = "http://prometheus-k8s.monitoring.svc:9090"

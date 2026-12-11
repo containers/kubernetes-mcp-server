@@ -64,7 +64,7 @@ func handlerParams(t *testing.T, tempoURL string, args map[string]any) api.ToolH
 func discoveryParams(t *testing.T, args map[string]any) api.ToolHandlerParams {
 	t.Helper()
 	fakeClient := newMockK8sClient(newTempoStack("ns", "tempo", []string{}))
-	return newTestParams(t, &Config{UseRoute: false}, fakeClient, args)
+	return newTestParams(t, &Config{AllowedNamespaces: []string{"ns"}}, fakeClient, args)
 }
 
 // --- SearchTracesHandler ---
@@ -386,7 +386,7 @@ func TestHandler_UnknownInstance(t *testing.T) {
 
 func TestHandler_MultitenantMissingTenant(t *testing.T) {
 	fakeClient := newMockK8sClient(newTempoStack("ns", "mt-tempo", []string{"dev", "prod"}))
-	params := newTestParams(t, &Config{UseRoute: false}, fakeClient, map[string]any{
+	params := newTestParams(t, &Config{AllowedNamespaces: []string{"ns"}}, fakeClient, map[string]any{
 		"tempoNamespace": "ns",
 		"tempoName":      "mt-tempo",
 		"query":          "{}",
@@ -395,4 +395,30 @@ func TestHandler_MultitenantMissingTenant(t *testing.T) {
 	result, err := searchTracesHandler(params)
 	require.NoError(t, err)
 	require.ErrorContains(t, result.Error, "tenant parameter must not be empty")
+}
+
+func TestSearchTracesHandler_DefaultAllowsDiscoveredNamespaces(t *testing.T) {
+	k8sClient := newMockK8sClient(newTempoStack("custom-project", "traces", []string{"dev"}))
+	params := newTestParams(t, nil, k8sClient, map[string]any{
+		"tempoNamespace": "custom-project",
+		"tempoName":      "traces",
+		"query":          "{}",
+	})
+
+	result, err := searchTracesHandler(params)
+	require.NoError(t, err)
+	require.ErrorContains(t, result.Error, "tenant parameter must not be empty")
+}
+
+func TestSearchTracesHandler_DiscoveredRouteRequiresAllowedNamespace(t *testing.T) {
+	cfg := &Config{AllowedNamespaces: []string{"platform-traces"}, UseRoute: true}
+	params := newTestParams(t, cfg, nil, map[string]any{
+		"tempoNamespace": "other-traces",
+		"tempoName":      "traces",
+		"query":          "{}",
+	})
+
+	result, err := searchTracesHandler(params)
+	require.NoError(t, err)
+	require.ErrorContains(t, result.Error, "not in allowed_namespaces")
 }

@@ -26,6 +26,7 @@ use_route = true
 		tracesCfg, ok := ext.(*Config)
 		require.True(t, ok)
 		require.True(t, tracesCfg.UseRoute)
+		require.Equal(t, []string{"*"}, tracesCfg.AllowedNamespaces)
 		require.NotNil(t, tracesCfg.Resolver, "use_route=true must install a Resolver for library consumers")
 		_, ok = tracesCfg.Resolver.(*openshift.RouteClient)
 		require.True(t, ok)
@@ -35,12 +36,14 @@ use_route = true
 		serverCfg, err := serverconfig.ReadToml(t.Context(), []byte(`
 [toolset_configs."observability/traces"]
 use_route = false
+allowed_namespaces = ["tracing"]
 `), serverconfig.WithBaseDefault())
 		require.NoError(t, err)
 
 		ext, ok := serverCfg.GetToolsetConfig(ToolsetName)
 		require.True(t, ok)
 		tracesCfg := ext.(*Config)
+		require.Equal(t, []string{"tracing"}, tracesCfg.AllowedNamespaces)
 		require.False(t, tracesCfg.UseRoute)
 		require.Nil(t, tracesCfg.Resolver)
 	})
@@ -53,4 +56,15 @@ func TestValidateInstallsResolver(t *testing.T) {
 	require.NotNil(t, cfg.Resolver)
 	_, ok := cfg.Resolver.(*openshift.RouteClient)
 	require.True(t, ok)
+}
+
+func TestValidateAllowedNamespacesWildcard(t *testing.T) {
+	t.Run("wildcard alone", func(t *testing.T) {
+		cfg := &Config{AllowedNamespaces: []string{"*"}}
+		require.NoError(t, cfg.Validate())
+	})
+	t.Run("wildcard alongside literal namespace", func(t *testing.T) {
+		cfg := &Config{AllowedNamespaces: []string{"*", "tracing"}}
+		require.ErrorContains(t, cfg.Validate(), "invalid allowed_namespaces entry")
+	})
 }

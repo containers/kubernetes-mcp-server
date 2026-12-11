@@ -116,3 +116,45 @@ func newMockLokiK8sClient(objects ...runtime.Object) *dynamicfake.FakeDynamicCli
 		lokiStackGVRForTests: "LokiStackList",
 	}, objects...)
 }
+
+func TestLokiDiscoveryAndQueryNamespaces(t *testing.T) {
+	cfg := &Config{AllowedNamespaces: []string{"platform-logs"}}
+	k8sClient := newMockLokiK8sClient(
+		newLokiStack("platform-logs", "logs"),
+		newLokiStack("tenant", "logs"),
+	)
+
+	t.Run("listing remains cluster-wide", func(t *testing.T) {
+		k8sClient.ClearActions()
+		result, err := listInstancesHandler(newTestParams(t, cfg, k8sClient, nil))
+		require.NoError(t, err)
+		require.NoError(t, result.Error)
+		instances := result.StructuredContent.(ListInstancesOutput).Instances
+		require.Len(t, instances, 2)
+		require.Len(t, k8sClient.Actions(), 1)
+		require.Empty(t, k8sClient.Actions()[0].GetNamespace())
+	})
+
+	t.Run("query rejects a namespace outside the allowlist", func(t *testing.T) {
+		k8sClient.ClearActions()
+		result, err := labelNamesHandler(newTestParams(t, cfg, k8sClient, map[string]any{
+			"lokiNamespace": "tenant",
+			"lokiName":      "logs",
+		}))
+		require.NoError(t, err)
+		require.ErrorContains(t, result.Error, "not in allowed_namespaces")
+		require.Empty(t, k8sClient.Actions())
+	})
+
+	t.Run("query without an allowlist looks up the instance in the requested namespace", func(t *testing.T) {
+		k8sClient.ClearActions()
+		result, err := labelNamesHandler(newTestParams(t, nil, k8sClient, map[string]any{
+			"lokiNamespace": "custom-project",
+			"lokiName":      "logs",
+		}))
+		require.NoError(t, err)
+		require.ErrorContains(t, result.Error, "not found")
+		require.Len(t, k8sClient.Actions(), 1)
+		require.Equal(t, "custom-project", k8sClient.Actions()[0].GetNamespace())
+	})
+}

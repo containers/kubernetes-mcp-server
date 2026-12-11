@@ -31,6 +31,11 @@ type Config struct {
 	// Configure a trusted CA instead of disabling certificate verification.
 	Insecure bool `toml:"insecure,omitempty"`
 
+	// AllowedNamespaces limits discovered queries to the named namespaces.
+	// The default, ["*"], permits discovery in any namespace. Backend authentication
+	// is still controlled by AuthMode.
+	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
+
 	// UseRoute controls whether to use OpenShift Routes for discovering LokiStack endpoints.
 	//
 	// When true and Resolver is nil, an OpenShift LogsGatewayResolver is installed
@@ -50,9 +55,27 @@ type Config struct {
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
 
-var DefaultConfig = &Config{}
+var DefaultConfig = &Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
 
 func (c *Config) Validate() error {
+	return c.validate()
+}
+
+// ValidateWithContext validates the config and logs any wildcard namespace warning.
+func (c *Config) ValidateWithContext(ctx context.Context) error {
+	if err := c.validate(); err != nil {
+		return err
+	}
+	if c.LokiURL == "" {
+		toolcfg.WarnWildcardQueries(ctx, ToolsetName, c.AllowedNamespaces)
+	}
+	return nil
+}
+
+func (c *Config) validate() error {
+	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
+		return err
+	}
 	if c.AuthMode != "" && c.AuthMode != auth.AuthModeHeader && c.AuthMode != auth.AuthModeKubeConfig {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
 	}
@@ -80,7 +103,7 @@ func (c *Config) applyUseRouteResolver() {
 }
 
 func logsToolsetParser(_ context.Context, primitive toml.Primitive, md toml.MetaData) (serverconfig.ExtendedConfig, error) {
-	var cfg Config
+	cfg := Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
 	if err := md.PrimitiveDecode(primitive, &cfg); err != nil {
 		return nil, err
 	}

@@ -3,6 +3,7 @@ package logs
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/logs/discovery"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/logs/loki"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 )
 
 const (
@@ -222,7 +225,7 @@ func getLokiClient(params api.ToolHandlerParams) (loki.Loader, error) {
 
 	rt = instrumentation.RoundTripper(rt, cfg.ClientMetrics, "loki")
 
-	httpClient := auth.NewHTTPClient(rt, loki.RequestTimeout)
+	httpClient := auth.NewHTTPClientWithoutRedirects(rt, loki.RequestTimeout)
 	return loki.NewHTTPLoader(httpClient, url, tenant, kubernetes.LiveBackendLimit(params.Config)), nil
 }
 
@@ -244,7 +247,18 @@ func resolveLokiURL(params api.ToolHandlerParams) (string, error) {
 			return "", err
 		}
 
-		instances, err := discovery.ListInstances(params.Context, params.DynamicClient(), cfg.Resolver)
+		if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
+			return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Loki queries (set allowed_namespaces or loki_url)", namespace)
+		}
+		if cfg.UseRoute && cfg.Resolver == nil {
+			return "", errors.New("use_route is enabled but no Route resolver is configured")
+		}
+		if cfg.Resolver != nil {
+			if _, ok := cfg.Resolver.(*openshift.LogsGatewayResolver); !ok {
+				return "", errors.New("set loki_url to a trusted HTTPS backend URL when using a custom resolver")
+			}
+		}
+		instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), cfg.Resolver, namespace)
 		if err != nil {
 			return "", err
 		}

@@ -614,6 +614,35 @@ Kubernetes RBAC on the identity this server authenticates as is the access contr
 
 Non-Kubernetes backends enforce their own checks on the credential this server presents. Kiali, NetObserv, Prometheus, Loki, and Tempo receive a bearer token: the client token in passthrough mode, after token exchange when configured, otherwise the kubeconfig or in-cluster ServiceAccount token. The backend decides whether that token is allowed. Helm registry fetches use registry credentials.
 
+For queries against discovered Loki and Tempo instances, set
+`allowed_namespaces` to the platform-managed namespaces that host those instances.
+
+```toml
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["openshift-logging"]
+
+[toolset_configs."observability/traces"]
+allowed_namespaces = ["tracing"]
+```
+
+Instance listing stays cluster-wide regardless of this setting. Loki and Tempo
+default to `allowed_namespaces = ["*"]` when omitted or empty. The wildcard
+allows discovery in any namespace. Backend authentication remains controlled
+by `auth_mode`; the configured bearer token is sent to the selected backend
+when available. Set `allowed_namespaces` to explicit namespace names to limit
+which discovered backends can receive queries.
+
+Leave `use_route` off to query a discovered instance over Service DNS. With
+`use_route = true`, discovered Loki and Tempo queries resolve an OpenShift Route
+in the instance's namespace when available, which must be allowed by
+`allowed_namespaces`. Custom resolver implementations require a trusted static
+`loki_url` or `tempo_url`. Backend URLs must point directly to the endpoint
+because Loki and Tempo requests do not follow redirects.
+
+For `loki_list_instances`, `use_route` selects the endpoint URL shown when a
+Route is available. `tempo_list_instances` returns instance metadata without an
+endpoint URL, so `use_route` has no practical effect on its output.
+
 `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, `disabled_tools`, `denied_resources`, `confirmation_rules`, `confirmation_fallback`, and the RBAC pre-check inside `validation_enabled` are best-effort guardrails. They narrow what an MCP client is offered or reject some calls before they are sent. They do not change the cluster permissions of the identity the server authenticates as.
 
 - **Tool hiding.** `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, and `disabled_tools` unregister tools. A hidden tool cannot be called. `read_only` keeps tools annotated `readOnlyHint=true`, which can still read any object that identity can get, including Secrets. `disable_destructive` unregisters tools annotated `destructiveHint=true`.
