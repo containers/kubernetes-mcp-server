@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/stretchr/testify/suite"
@@ -162,6 +163,30 @@ func (s *ClusterHealthCheckSuite) TestEventLinesStopAtTwenty() {
 	s.Equal(int32(1), listed.Load())
 	s.Contains(text, "**Warnings:** 25")
 	s.Equal(healthCheckMaxEvents, strings.Count(text, "\n- **"))
+}
+
+func (s *ClusterHealthCheckSuite) TestEventMessageCutKeepsWholeCharacters() {
+	// Byte 150 falls inside the second byte of an "é".
+	message := "a" + strings.Repeat("é", 100)
+	cs := fakeclient.NewSimpleClientset(
+		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "default"}},
+		&corev1.Event{
+			ObjectMeta:     metav1.ObjectMeta{Name: "e", Namespace: "default"},
+			Type:           corev1.EventTypeWarning,
+			Reason:         "BackOff",
+			Message:        message,
+			Count:          1,
+			InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "p", Namespace: "default"},
+			LastTimestamp:  metav1.NewTime(time.Now()),
+		},
+	)
+	text, err := gatherEventDiagnostics(api.PromptHandlerParams{
+		Context:          context.Background(),
+		KubernetesClient: healthCoreClient{Interface: cs},
+	}, "")
+	s.Require().NoError(err)
+	s.True(utf8.ValidString(text), "event section is not valid UTF-8: %q", text)
+	s.Contains(text, "a"+strings.Repeat("é", 74)+"...")
 }
 
 func (s *ClusterHealthCheckSuite) TestIssueLinesStopWhenTheSectionBudgetIsFull() {
