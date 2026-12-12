@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -761,7 +762,11 @@ func writeEventBody(params api.PromptHandlerParams, namespace string, nsFetched 
 
 			message := event.Message
 			if len(message) > 150 {
-				message = message[:150] + "..."
+				cut := 150
+				for cut > 0 && !utf8.RuneStart(message[cut]) {
+					cut--
+				}
+				message = message[:cut] + "..."
 			}
 
 			if lines.WriteString(fmt.Sprintf("- **%s/%s** in `%s` (%s, Count: %d)\n  - %s\n\n",
