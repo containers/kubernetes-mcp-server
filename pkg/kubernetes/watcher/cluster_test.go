@@ -292,6 +292,26 @@ func statusHandler(code int, reason string, requests *atomic.Int32) http.Handler
 	})
 }
 
+func (s *ClusterStateTestSuite) TestWatchTwice() {
+	var requests atomic.Int32
+	discoveryHandler := test.NewDiscoveryClientHandler()
+	s.mockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		requests.Add(1)
+		discoveryHandler.ServeHTTP(w, req)
+	}))
+	discoveryClient := memory.NewMemCacheClient(discovery.NewDiscoveryClientForConfigOrDie(s.mockServer.Config()))
+	watcher := NewClusterState(s.T().Context(), discoveryClient, time.Hour, 0)
+	s.T().Cleanup(watcher.Close)
+
+	watcher.Watch(s.T().Context(), func() error { return nil })
+	afterFirst := requests.Load()
+	discoveryClient.Invalidate()
+	watcher.Watch(s.T().Context(), func() error { return nil })
+
+	s.Greater(afterFirst, int32(0), "the first call should capture the cluster state")
+	s.Equal(afterFirst, requests.Load(), "the second call should return without calling discovery")
+}
+
 func (s *ClusterStateTestSuite) TestWatchAuthErrors() {
 	for _, tc := range []struct {
 		code   int
