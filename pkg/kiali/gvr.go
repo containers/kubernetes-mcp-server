@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
@@ -144,6 +145,9 @@ func wellKnownInternalURLs(namespaces []string, requireTLS bool) []string {
 	schemes := serviceURLSchemes(requireTLS)
 	out := make([]string, 0, len(namespaces)*len(schemes)*2)
 	for _, ns := range namespaces {
+		if ns == "" || len(validation.IsDNS1123Label(ns)) > 0 {
+			continue
+		}
 		host := "kiali." + ns + ".svc"
 		for _, scheme := range schemes {
 			base := scheme + "://" + host + ":20001"

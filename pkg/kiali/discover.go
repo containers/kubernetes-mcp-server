@@ -225,5 +225,9 @@ func deploymentNamespaceFromCR(cr *KialiCR) string {
 	if ns == "" {
 		ns = cr.GetNamespace()
 	}
+
+	if ns == "" || len(validation.IsDNS1123Label(ns)) > 0 {
+		return ""
+	}
 	return ns
 }

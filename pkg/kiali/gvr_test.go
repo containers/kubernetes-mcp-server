@@ -156,11 +156,11 @@ func TestInternalServiceURLs(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects host-injection via instance_name", func(t *testing.T) {
+	t.Run("rejects non-DNS1123 instance_name", func(t *testing.T) {
 		for _, instanceName := range []string{
-			"attacker.example.com:8080#",
-			"x@attacker.example.com#",
-			"attacker.example.com@",
+			"example.test:8080#",
+			"x@example.test#",
+			"example.test@",
 		} {
 			cr := &KialiCR{
 				ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
@@ -178,12 +178,12 @@ func TestInternalServiceURLs(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects host-injection via web_root", func(t *testing.T) {
+	t.Run("rejects absolute or scheme-relative web_root", func(t *testing.T) {
 		for _, webRoot := range []string{
-			"@attacker.example.com/",
-			"@attacker.example.com/kiali",
-			"//attacker.example.com/",
-			"attacker.example.com/kiali",
+			"@example.test/",
+			"@example.test/kiali",
+			"//example.test/",
+			"example.test/kiali",
 		} {
 			cr := &KialiCR{
 				ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
@@ -207,7 +207,7 @@ func TestInternalServiceURLs(t *testing.T) {
 			Spec: KialiSpec{
 				Deployment: KialiDeploymentSpec{
 					InstanceName: "kiali",
-					Namespace:    "evil@attacker",
+					Namespace:    "not@valid",
 				},
 			},
 		}
