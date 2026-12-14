@@ -318,6 +318,73 @@ func (s *ClusterStateTestSuite) TestWatchAuthErrors() {
 		})
 	}
 
+	s.Run("retries a 401 once but not a 403", func() {
+		initialRequests := func(code int, reason string) int32 {
+			s.mockServer.ResetHandlers()
+			var requests atomic.Int32
+			s.mockServer.Handle(statusHandler(code, reason, &requests))
+			discoveryClient := memory.NewMemCacheClient(discovery.NewDiscoveryClientForConfigOrDie(s.mockServer.Config()))
+			watcher := NewClusterState(s.T().Context(), discoveryClient, 0, 0)
+			s.T().Cleanup(watcher.Close)
+			watcher.Watch(s.T().Context(), func() error { return nil })
+			return requests.Load()
+		}
+		forbidden := initialRequests(http.StatusForbidden, "Forbidden")
+		unauthorized := initialRequests(http.StatusUnauthorized, "Unauthorized")
+		s.Greater(forbidden, int32(0), "should call discovery")
+		s.Equal(2*forbidden, unauthorized, "a 401 should repeat discovery exactly once, a 403 not at all")
+	})
+
+	s.Run("keeps watching when the 401 retry succeeds", func() {
+		for _, tc := range []struct {
+			name         string
+			refuseAtPoll bool
+		}{
+			{"at start", false},
+			{"while polling", true},
+		} {
+			s.Run(tc.name, func() {
+				s.mockServer.ResetHandlers()
+				var refuseNext atomic.Bool
+				var refusedRequests, polls atomic.Int32
+				discoveryHandler := test.NewDiscoveryClientHandler()
+				unauthorized := statusHandler(http.StatusUnauthorized, "Unauthorized", &refusedRequests)
+				s.mockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					if refuseNext.CompareAndSwap(true, false) {
+						unauthorized.ServeHTTP(w, req)
+						return
+					}
+					polls.Add(1)
+					discoveryHandler.ServeHTTP(w, req)
+				}))
+				discoveryClient := memory.NewMemCacheClient(discovery.NewDiscoveryClientForConfigOrDie(s.mockServer.Config()))
+				watcher := NewClusterState(s.T().Context(), discoveryClient, 0, 0)
+				watcher.pollInterval = 20 * time.Millisecond
+				s.T().Cleanup(watcher.Close)
+
+				refuseNext.Store(!tc.refuseAtPoll)
+				watcher.Watch(s.T().Context(), func() error { return nil })
+				s.waitForWatcherInitialState(watcher)
+				if tc.refuseAtPoll {
+					refuseNext.Store(true)
+				}
+				s.Eventually(func() bool {
+					return refusedRequests.Load() == 1
+				}, watcherPollTimeout, eventuallyTick, "the API server should refuse one request")
+				afterRefusal := polls.Load()
+
+				s.Eventually(func() bool {
+					return polls.Load() > afterRefusal+5
+				}, watcherPollTimeout, eventuallyTick, "should keep polling after the retry succeeded")
+				select {
+				case <-watcher.stoppedCh:
+					s.Fail("the polling loop should still run")
+				default:
+				}
+			})
+		}
+	})
+
 	s.Run("keeps polling when discovery fails for other reasons", func() {
 		s.mockServer.ResetHandlers()
 		var requests atomic.Int32

@@ -9,6 +9,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
+	"k8s.io/klog/v2"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 )
@@ -76,13 +77,13 @@ func (w *ClusterState) Watch(ctx context.Context, onChange func() error) {
 	// capture talks to the API server; do not hold mu across it.
 	// Capture before Watch returns so callers that mutate cluster state
 	// immediately afterwards are compared against the pre-watch snapshot.
-	initial, err := w.capture()
+	initial, err := w.captureRetryingUnauthorized()
 	if isAuthError(err) {
 		// Decision: stop instead of polling with credentials the API server refuses.
 		// This happens when the server has no identity of its own, e.g. passthrough
 		// auth with a kubeconfig without credentials. The provider builds a new
 		// watcher when the kubeconfig changes, which checks again.
-		logger.Info("Cluster state watcher disabled: the API server refused discovery", "error", err)
+		logRefused(logger, "Cluster state watcher disabled", err)
 		return
 	}
 
@@ -112,9 +113,9 @@ func (w *ClusterState) Watch(ctx context.Context, onChange func() error) {
 				// Invalidate discovery cache to get fresh API groups
 				w.discoveryClient.Invalidate()
 
-				current, err := w.capture()
+				current, err := w.captureRetryingUnauthorized()
 				if isAuthError(err) {
-					logger.Info("Stopping cluster state watcher: the API server refused discovery", "error", err)
+					logRefused(logger, "Cluster state watcher stopped", err)
 					return
 				}
 				w.mu.Lock()
@@ -224,6 +225,30 @@ func (w *ClusterState) capture() (clusterState, error) {
 		}
 	}
 	return state, groupsErr
+}
+
+// captureRetryingUnauthorized captures the cluster state and, on a 401, retries
+// once with a fresh discovery cache.
+func (w *ClusterState) captureRetryingUnauthorized() (clusterState, error) {
+	state, err := w.capture()
+	if apierrors.IsUnauthorized(err) {
+		// Decision: a 401 can come from credentials that expired and have since been
+		// refreshed by client-go, so retry once before giving up. A 403 is not
+		// retried: refreshed credentials do not change what the identity may do.
+		w.discoveryClient.Invalidate()
+		state, err = w.capture()
+	}
+	return state, err
+}
+
+// logRefused logs why the API server refused discovery and what the user must
+// change to get the watcher back.
+func logRefused(logger klog.Logger, msg string, err error) {
+	if apierrors.IsForbidden(err) {
+		logger.Info(msg+": the API server forbids discovery. To use the watcher, grant discovery access in the role bindings and restart the server", "error", err)
+		return
+	}
+	logger.Info(msg+": the API server rejected the credentials, also after a retry. To use the watcher, fix the credentials and restart the server", "error", err)
 }
 
 // isAuthError reports whether the API server refused the request because the
