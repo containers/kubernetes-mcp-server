@@ -447,8 +447,8 @@ github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zI
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
 go.opentelemetry.io/auto/sdk v1.2.2/go.mod h1:Ca3X8ec6gdTYjAirla//dnp05ECtQPfN4Ut74OJLVsQ=
-go.opentelemetry.io/contrib/bridges/otellogr v0.21.0 h1:9XrtgnlDag8MJBTwq5SrhV0bCitAJwNh4Ty1w5g6+tI=
-go.opentelemetry.io/contrib/bridges/otellogr v0.21.0/go.mod h1:F74RyqaMf4nOshtWV/Y6vN1k4QfM7NbPL1kswBRFsAo=
+go.opentelemetry.io/contrib/bridges/otellogr v0.21.1 h1:7J0sEY+VawxksZR3dP1lYZgJJt0dnRwt+sHVBIhp4Q0=
+go.opentelemetry.io/contrib/bridges/otellogr v0.21.1/go.mod h1:nQWO2xLlQnjBUaI97VsCUV/cTliyDRYHUkGPvERxE1s=
 go.opentelemetry.io/contrib/bridges/prometheus v0.67.0 h1:dkBzNEAIKADEaFnuESzcXvpd09vxvDZsOjx11gjUqLk=
 go.opentelemetry.io/contrib/bridges/prometheus v0.67.0/go.mod h1:Z5RIwRkZgauOIfnG5IpidvLpERjhTninpP1dTG2jTl4=
 go.opentelemetry.io/contrib/exporters/autoexport v0.67.0 h1:4fnRcNpc6YFtG3zsFw9achKn3XgmxPxuMuqIL5rE8e8=
