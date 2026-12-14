@@ -61,7 +61,7 @@ require (
 	k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098
 	k8s.io/kubectl v0.37.3
 	k8s.io/metrics v0.37.3
-	k8s.io/streaming v0.37.3
+	k8s.io/streaming v0.37.4
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
 	knative.dev/pkg v0.0.0-20260918182429-5dc1978f0042
 	sigs.k8s.io/controller-runtime v0.25.3
