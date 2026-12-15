@@ -20,10 +20,12 @@ func kialiTestConfig(url string) *config.Config {
 	cfg, err := config.ReadToml(context.Background(), []byte(fmt.Sprintf(`
 		[toolset_configs.kiali]
 		url = "%s"
+		insecure = true
 	`, url)))
 	if err != nil {
 		panic(err)
 	}
+
 	return cfg
 }
 
@@ -48,7 +50,7 @@ func TestKialiForStatusProbe_HonorsRequireTLS(t *testing.T) {
 
 		cfg := config.New()
 		cfg.RequireTLS.SetForTest(true)
-		if probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token") {
+		if probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL, Insecure: true}, cfg, "secret-token") {
 			t.Fatal("expected probe to fail when require_tls blocks HTTP")
 		}
 		if hit.Load() {
@@ -69,7 +71,7 @@ func TestKialiForStatusProbe_HonorsRequireTLS(t *testing.T) {
 
 		cfg := config.New()
 		cfg.RequireTLS.SetForTest(false)
-		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token") {
+		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL, Insecure: true}, cfg, "secret-token") {
 			t.Fatal("expected probe to succeed when require_tls is disabled")
 		}
 	})

@@ -13,9 +13,8 @@ toolsets = ["core", "kiali"]
 
 [toolset_configs.kiali]
 url = "https://kiali.example" # Endpoint/route to reach Kiali console
-# allowed_namespaces = ["istio-system", "openshift-operators"]  # optional: scope for CR list + kiali.<ns>.svc probes when url is empty (default istio-system)
-# allowed_namespaces = ["**"]  # optional: cluster-wide Kiali CR listing; kiali.<ns>.svc fallbacks use deployment namespaces from those CRs
-# insecure = true  # optional: allow insecure TLS (not recommended in production)
+# allowed_namespaces = ["istio-system", "openshift-operators"]  # trusted discovery destinations (default istio-system)
+# insecure = true  # optional: allow HTTP or skip HTTPS certificate verification, with a warning
 # certificate_authority = "/path/to/ca.crt"  # File path to CA certificate
 # When url is https and insecure is false, certificate_authority is required.
 ```
@@ -25,7 +24,9 @@ Reachability checks and in-cluster URL discovery run when `enable_target_compati
 When that flag is enabled:
 
 - If `url` is set, the server probes `GET {url}/api/status` and only exposes Kiali tools if that call succeeds.
-- If `url` is unset and a Kiali CR is present, the server tries to discover the in-cluster Service URL (`http://<instance>.<namespace>.svc:<port>[/web_root]`), probes `/api/status`, and injects a working URL into the live config. Discovery uses the same `allowed_namespaces` list for Kiali CR listing and for `kiali.<namespace>.svc` fallbacks (default `istio-system` when unset). Set `allowed_namespaces = ["**"]` for cluster-wide Kiali CR listing; well-known Service DNS fallbacks then use the deployment namespaces from those CRs only (not a cluster-wide Namespace scan).
+- If `url` is unset and a Kiali CR is present, the server discovers candidate Services and probes `/api/status`. The shared backend policy checks each candidate's Service name, destination namespace, port, base path, and transport settings before sending a request. Service URLs use `<instance>.<namespace>.svc.cluster.local:<port>[/web_root]`.
+- `allowed_namespaces` scopes CR listing and authorizes destination namespaces, including any deployment namespace referenced by a CR. Use explicit platform-managed namespaces; the default is `istio-system`. A standalone `"**"` permits cluster-wide discovery and explicitly trusts all namespaces as credential recipients, with a configuration warning. Anyone controlling an eligible backend in a trusted namespace may receive the selected bearer token.
+- Discovery retains a Service reference. Each new Kiali client authorizes that reference against the current configuration.
 
 When the `kiali` toolset is enabled with an explicit HTTPS URL and `insecure = false`, `certificate_authority` is still required at config load time.
 
@@ -35,15 +36,19 @@ When the top-level `require_tls = true` option is enabled, the MCP server reject
 
 In-cluster URL discovery follows the same rule:
 
-- When `require_tls` is enabled, discovery only builds **https://** Service URL candidates (plain `http://` is never probed). When `require_tls` is off, discovery builds **both** `https://` and `http://` candidates for the same host/port, probes HTTPS first, and only falls back to HTTP if no HTTPS candidate answers `GET /api/status`—CR fields like `web_schema` or identity paths are not used to pick the scheme.
-- With `require_tls`, clusters that only expose plain HTTP on the in-cluster Service will not succeed via discovery; set `[toolset_configs.kiali].url` to an HTTPS endpoint (route, ingress, or gateway). In-cluster candidates use `http(s)://<instance>.<namespace>.svc:<spec.server.port>`.
+- With `require_tls = true`, discovery uses HTTPS with certificate verification. The combination of `require_tls = true` and `insecure = true` is rejected by configuration validation.
+- With `require_tls = false` and `insecure = false`, requests also require verified HTTPS.
+- With `require_tls = false` and `insecure = true`, HTTPS is preferred and HTTP is allowed as a fallback. Insecure requests emit a contextual warning. CR fields like `web_schema` or identity paths do not choose the transport policy.
+- With `require_tls`, clusters that only expose plain HTTP on the in-cluster Service will not succeed via discovery; set `[toolset_configs.kiali].url` to an HTTPS endpoint (route, ingress, or gateway).
 
 When `require_tls` is on and discovery cannot find a reachable HTTPS endpoint, set `[toolset_configs.kiali].url` to the HTTPS URL you use to reach Kiali (console route, ingress, or gateway). Provide `certificate_authority` when verification is required (`insecure = false`).
 
+Status probes and API calls use the same destination-bound backend client. Configure the final endpoint directly: redirects are rejected. A configured CA file that cannot be read or parsed causes the request to fail.
+
 ### How authentication works
 
-- The server uses your existing Kubernetes credentials (from kubeconfig or in-cluster) to set a bearer token for Kiali calls.
-- If you pass an HTTP Authorization header to the MCP HTTP endpoint, that is not required for Kiali; Kiali calls use the server's configured token.
+- Kiali uses the bearer token from the derived Kubernetes REST configuration. Depending on `cluster_auth_mode`, this is the caller's token (after token exchange when configured) or the kubeconfig/in-cluster ServiceAccount token.
+- The shared backend client attaches that selected token to authorized Kiali requests. Credential selection follows the existing Kubernetes provider flow.
 - Kiali enforces access with that token (namespace get/list and, for writes and logs, resource RBAC). Tools advertise this as [RBAC metadata](tool-rbac-metadata.md):
   - **Bounded** for tools whose Kubernetes checks are derivable from arguments or a finite kind enum (logs, resource details, Istio config read/write, metrics/traces namespace gate, traffic graph). On OpenShift, resource/graph declarations also include `deploymentconfigs` and `routes` from the operator's viewer role.
   - **Unbounded** for mesh-wide status and mesh cluster listing, where Kiali aggregates control-plane and observability backends that cannot be expressed as a finite Kubernetes requirement set.

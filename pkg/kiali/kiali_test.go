@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/containers/kubernetes-mcp-server/internal/test"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/stretchr/testify/suite"
@@ -26,7 +27,7 @@ type KialiSuite struct {
 func (s *KialiSuite) SetupTest() {
 	s.MockServer = test.NewMockServer()
 	s.MockServer.Config().BearerToken = ""
-	s.Config = config.New()
+	s.Config = config.BaseDefault()
 }
 
 func (s *KialiSuite) TearDownTest() {
@@ -66,10 +67,7 @@ func (s *KialiSuite) TestNewKiali_SetsFields() {
 	k := s.mustNewKiali()
 
 	s.Run("URL is set", func() {
-		s.Equal("https://kiali.example/", k.kialiURL, "Unexpected Kiali URL")
-	})
-	s.Run("Insecure is set", func() {
-		s.True(k.kialiInsecure, "Expected Kiali Insecure to be true")
+		s.Equal("https://kiali.example/", k.target.URL(), "Unexpected Kiali URL")
 	})
 	s.Run("BearerToken is set", func() {
 		s.Equal("bearer-token", k.bearerToken, "Unexpected Kiali BearerToken")
@@ -156,16 +154,26 @@ func (s *KialiSuite) TestNewKiali_NoKialiConfig() {
 	k := s.mustNewKiali()
 
 	s.Run("URL is empty when no kiali config", func() {
-		s.Empty(k.kialiURL, "Expected empty Kiali URL")
-	})
-	s.Run("Insecure defaults to false", func() {
-		s.False(k.kialiInsecure, "Expected Kiali Insecure to be false")
+		s.Empty(k.target.URL(), "Expected empty Kiali URL")
 	})
 	s.Run("ExecuteRequest returns error", func() {
 		_, err := k.ExecuteRequest(s.T().Context(), "/api/test", nil)
 		s.Error(err, "Expected error when kiali URL is not configured")
 		s.ErrorContains(err, "kiali client not initialized")
 	})
+}
+
+func (s *KialiSuite) TestNewKiali_ReauthorizesDiscoveredService() {
+	previous := discoveredService.Load()
+	discoveredService.Store(&backend.ServiceRef{Name: "kiali", Namespace: "old-scope", Port: 20001})
+	s.T().Cleanup(func() { discoveredService.Store(previous) })
+	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(`
+		[toolset_configs.kiali]
+		allowed_namespaces = ["new-scope"]
+	`)))
+
+	_, err := NewKiali(s.Config, s.MockServer.Config())
+	s.ErrorContains(err, `namespace "old-scope" is not explicitly trusted`)
 }
 
 func (s *KialiSuite) TestValidateAndGetURL() {
@@ -296,6 +304,7 @@ func (s *KialiSuite) TestExecuteRequest() {
 	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
 		[toolset_configs.kiali]
 		url = "%s"
+		insecure = true
 	`, s.MockServer.Config().Host))))
 	k := s.mustNewKiali()
 

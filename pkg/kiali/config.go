@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -36,6 +37,15 @@ var (
 	_ config.ExtendedConfig      = (*Config)(nil)
 	_ config.RequireTLSValidator = (*Config)(nil)
 )
+
+func (c *Config) ValidateWithContext(ctx context.Context) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+
+	backend.WarnWildcardNamespaces(ctx, "kiali", c.AllowedNamespaces)
+	return nil
+}
 
 func (c *Config) Validate() error {
 	if c == nil {

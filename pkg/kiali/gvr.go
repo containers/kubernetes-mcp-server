@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 )
@@ -27,25 +27,11 @@ var KialiGVK = schema.GroupVersionKind{
 	Kind:    "Kiali",
 }
 
-// discoveredURL holds an in-cluster URL found when toolset_configs.kiali.url
-// is empty. NewKiali reads it when the parsed config has no URL.
-var discoveredURL atomic.Pointer[string]
+// discoveredService retains the discovery result. NewKiali authorizes it against
+// the current configuration before constructing a client.
+var discoveredService atomic.Pointer[backend.ServiceRef]
 
-func setDiscoveredURL(url string) {
-	url = strings.TrimSpace(url)
-	if url == "" {
-		discoveredURL.Store(nil)
-		return
-	}
-	discoveredURL.Store(&url)
-}
-
-func getDiscoveredURL() string {
-	if p := discoveredURL.Load(); p != nil {
-		return *p
-	}
-	return ""
-}
+func getDiscoveredService() *backend.ServiceRef { return discoveredService.Load() }
 
 // HasKiali reports whether Kiali is reachable: either a configured URL passes
 // GET /api/status, or an in-cluster Service URL can be discovered and probed.
@@ -56,7 +42,7 @@ func HasKiali(ctx context.Context, cfg *config.Config, inspector api.ClusterInsp
 func evaluateKialiAvailability(ctx context.Context, cfg *config.Config, inspector api.ClusterInspector) bool {
 	kialiCfg, cfgOK := kialiConfigFrom(cfg)
 	if cfgOK && strings.TrimSpace(kialiCfg.Url) != "" {
-		setDiscoveredURL("")
+		discoveredService.Store(nil)
 		token := bearerTokenFromInspector(ctx, inspector)
 		ok := probeStatusURL(ctx, kialiCfg.Url, kialiCfg, cfg, token)
 		if !ok {
@@ -70,39 +56,28 @@ func evaluateKialiAvailability(ctx context.Context, cfg *config.Config, inspecto
 		return discoverInjectAndProbe(ctx, cfg, kialiCfg, inspector)
 	}
 
-	setDiscoveredURL("")
+	discoveredService.Store(nil)
 	return false
 }
 
 func discoverInjectAndProbe(ctx context.Context, serverCfg *config.Config, kialiCfg *Config, inspector api.ClusterInspector) bool {
 	token := bearerTokenFromInspector(ctx, inspector)
-	url, crs, ok := discoverAndValidateInternalURL(ctx, inspector, kialiCfg, serverCfg, token)
+	service, crs, ok := discoverAndValidateInternalService(ctx, inspector, kialiCfg, serverCfg, token)
 	if !ok {
 		requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()
 		configured := urlDiscoveryNamespaces(kialiCfg)
-		url, ok = probeCandidateURLs(ctx, wellKnownInternalURLs(namespacesForServiceDNSProbe(configured, crs), requireTLS), kialiCfg, serverCfg, token)
+		service, ok = probeCandidateServices(ctx, wellKnownServices(namespacesForServiceDNSProbe(configured, crs), requireTLS), kialiCfg, serverCfg, token)
 	}
 	if !ok {
-		setDiscoveredURL("")
+		discoveredService.Store(nil)
 		if serverCfg != nil && serverCfg.RequireTLS.Get() {
 			klogutil.FromContext(ctx).V(1).Info("Kiali in-cluster discovery failed with require_tls enabled; set [toolset_configs.kiali].url to an HTTPS endpoint")
 		}
 		return false
 	}
-	if serverCfg != nil && serverCfg.RequireTLS.Get() {
-		if err := config.ValidateURLRequiresTLS(url, "Kiali URL"); err != nil {
-			klogutil.FromContext(ctx).V(1).Info("discovered Kiali URL rejected by require_tls", "error", err)
-			setDiscoveredURL("")
-			return false
-		}
-	}
-	storeDiscoveredURL(ctx, url)
+	discoveredService.Store(&service)
+	klogutil.FromContext(ctx).V(1).Info("stored discovered Kiali Service", "namespace", service.Namespace, "service", service.Name)
 	return true
-}
-
-func storeDiscoveredURL(ctx context.Context, url string) {
-	setDiscoveredURL(url)
-	klogutil.FromContext(ctx).V(1).Info("stored discovered Kiali URL for client use", "url", url)
 }
 
 func kialiConfigFrom(cfg *config.Config) (*Config, bool) {
@@ -141,17 +116,14 @@ func urlDiscoveryNamespaces(kialiCfg *Config) []string {
 	return kialiCfg.URLDiscoveryNamespaces()
 }
 
-func wellKnownInternalURLs(namespaces []string, requireTLS bool) []string {
+func wellKnownServices(namespaces []string, requireTLS bool) []backend.ServiceRef {
 	schemes := serviceURLSchemes(requireTLS)
-	out := make([]string, 0, len(namespaces)*len(schemes)*2)
+	out := make([]backend.ServiceRef, 0, len(namespaces)*len(schemes)*2)
 	for _, ns := range namespaces {
-		if ns == "" || len(validation.IsDNS1123Label(ns)) > 0 {
-			continue
-		}
-		host := "kiali." + ns + ".svc"
 		for _, scheme := range schemes {
-			base := scheme + "://" + host + ":20001"
-			out = append(out, base, base+"/kiali")
+			for _, root := range []string{"", "/kiali"} {
+				out = append(out, backend.ServiceRef{Name: "kiali", Namespace: ns, Port: int(defaultKialiPort), BasePath: root, Scheme: scheme})
+			}
 		}
 	}
 	return out
