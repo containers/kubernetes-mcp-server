@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/rest"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
@@ -291,7 +292,7 @@ func TestProbeStatusURL(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, nil, "") {
+		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, nil, "", false) {
 			t.Fatal("expected probe to succeed")
 		}
 	})
@@ -301,13 +302,13 @@ func TestProbeStatusURL(t *testing.T) {
 			_, _ = w.Write([]byte(`{"externalServices":[]}`))
 		}))
 		defer srv.Close()
-		if probeStatusURL(context.Background(), srv.URL, nil, nil, "") {
+		if probeStatusURL(context.Background(), srv.URL, nil, nil, "", false) {
 			t.Fatal("expected probe to fail")
 		}
 	})
 
 	t.Run("returns false on connection error", func(t *testing.T) {
-		if probeStatusURL(context.Background(), "http://127.0.0.1:1", nil, nil, "") {
+		if probeStatusURL(context.Background(), "http://127.0.0.1:1", nil, nil, "", false) {
 			t.Fatal("expected probe to fail for unreachable URL")
 		}
 	})
@@ -358,6 +359,103 @@ func TestHasKiali_DiscoverFromCR(t *testing.T) {
 func TestHasKiali_NoURLNoCR(t *testing.T) {
 	if HasKiali(context.Background(), config.New(), nil) {
 		t.Fatal("expected false when no URL and no cluster access")
+	}
+}
+
+func TestHasKiali_IsolatesDiscoveredURLAcrossConfigs(t *testing.T) {
+	ctx := context.Background()
+
+	cfgA := config.New()
+	setDiscoveredURL(cfgA, credentialKey("token-a"),
+		"https://kiali-cluster-a.istio-system.svc:20001/kiali")
+	t.Cleanup(func() { clearDiscoveredURLs(cfgA) })
+
+	t.Run("distinct config does not inherit cfgA discovered endpoint", func(t *testing.T) {
+		cfgB := config.New()
+		kB, err := NewKiali(cfgB, &rest.Config{Host: "https://cluster-b.example:6443", BearerToken: "token-b"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kB.kialiURL != "" {
+			t.Fatalf("cfgB must not inherit cfgA discovered Kiali URL, got %q", kB.kialiURL)
+		}
+	})
+
+	t.Run("probing second config does not clobber cfgA discovered endpoint", func(t *testing.T) {
+		cfgB := config.New()
+		if HasKiali(ctx, cfgB, nil) {
+			t.Fatal("expected HasKiali false without URL or cluster access")
+		}
+
+		kA, err := NewKiali(cfgA, &rest.Config{Host: "https://cluster-a.example:6443", BearerToken: "token-a"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "https://kiali-cluster-a.istio-system.svc:20001/kiali"
+		if kA.kialiURL != want {
+			t.Fatalf("expected %q, got %q", want, kA.kialiURL)
+		}
+	})
+}
+
+func TestDiscoveredURL_IsolatedPerCredential(t *testing.T) {
+	cfg := config.New()
+	setDiscoveredURL(cfg, credentialKey("token-a"),
+		"https://kiali-cluster-a.istio-system.svc:20001/kiali")
+	t.Cleanup(func() { clearDiscoveredURLs(cfg) })
+
+	t.Run("client with the discovering credentials reuses the URL", func(t *testing.T) {
+		k, err := NewKiali(cfg, &rest.Config{Host: "https://cluster-a.example:6443", BearerToken: "token-a"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "https://kiali-cluster-a.istio-system.svc:20001/kiali"
+		if k.kialiURL != want {
+			t.Fatalf("expected %q, got %q", want, k.kialiURL)
+		}
+	})
+
+	t.Run("client with other credentials does not reuse the URL", func(t *testing.T) {
+		k, err := NewKiali(cfg, &rest.Config{Host: "https://cluster-b.example:6443", BearerToken: "token-b"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k.kialiURL != "" {
+			t.Fatalf("cluster-B client must not pick up URL discovered with cluster A's credentials, got %q", k.kialiURL)
+		}
+	})
+
+	t.Run("empty credential key matches only empty-key lookups", func(t *testing.T) {
+		setDiscoveredURL(cfg, credentialKey(""), "https://kiali.incluster.svc:20001")
+		k, err := NewKiali(cfg, &rest.Config{Host: "https://cluster.example:6443"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "https://kiali.incluster.svc:20001"
+		if k.kialiURL != want {
+			t.Fatalf("expected %q, got %q", want, k.kialiURL)
+		}
+	})
+}
+
+func TestStoreDiscoveredURL_ScopedToServerConfig(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.New()
+	t.Cleanup(func() { clearDiscoveredURLs(cfg) })
+
+	if HasKiali(ctx, cfg, nil) {
+		t.Fatal("expected HasKiali false without URL or cluster access")
+	}
+
+	storeDiscoveredURL(ctx, cfg, credentialKey("token-a"), "https://kiali.istio-system.svc:20001/kiali")
+
+	client, err := NewKiali(cfg, &rest.Config{Host: "https://cluster-a.example:6443", BearerToken: "token-a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "https://kiali.istio-system.svc:20001/kiali"
+	if client.kialiURL != want {
+		t.Fatalf("expected %q, got %q", want, client.kialiURL)
 	}
 }
 
