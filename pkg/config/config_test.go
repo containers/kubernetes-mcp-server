@@ -1597,6 +1597,8 @@ timeout = 1
 		klog.Flush()
 		logs := buf.String()
 		s.Contains(logs, `option="toolset_configs"`)
+		s.Contains(logs, `option="toolset_configs.dump-ext"`)
+		s.Contains(logs, "https://example.com")
 		s.Contains(logs, "dump-ext")
 		s.Contains(logs, "<toml>")
 	})

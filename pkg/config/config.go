@@ -1318,6 +1318,29 @@ func (cfg *Config) dumpExtended(logger interface{ Info(string, ...any) }, name s
 		}
 	}
 	logger.Info("config option", keys...)
+	names := make([]string, 0, len(parsed))
+	for extName := range parsed {
+		names = append(names, extName)
+	}
+	sort.Strings(names)
+	for _, extName := range names {
+		extKeys := []any{"option", name + "." + extName, "value", fmt.Sprintf("%+v (%s)", parsed[extName], src)}
+		if prev != nil {
+			var prevParsed map[string]ExtendedConfig
+			if name == extensionToolsetTable {
+				prevParsed = prev.parsedToolsetConfigs
+			} else {
+				prevParsed = prev.parsedClusterProviderConfigs
+			}
+			if prevVal, ok := prevParsed[extName]; !ok || !reflect.DeepEqual(parsed[extName], prevVal) {
+				extKeys = append(extKeys, "changed", true)
+				if ok {
+					extKeys = append(extKeys, "previous", fmt.Sprintf("%+v", prevVal))
+				}
+			}
+		}
+		logger.Info("config option", extKeys...)
+	}
 }
 
 func describeExtended(parsed map[string]ExtendedConfig, src Source) string {
