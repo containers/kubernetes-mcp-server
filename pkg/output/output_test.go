@@ -190,6 +190,43 @@ func (s *OutputSuite) TestTableToStructured() {
 	})
 }
 
+func (s *OutputSuite) TestMarshalYamlStripsManagedFields() {
+	makePod := func(name string) unstructured.Unstructured {
+		return unstructured.Unstructured{
+			Object: map[string]any{
+				"apiVersion": "v1",
+				"kind":       "Pod",
+				"metadata": map[string]any{
+					"name": name,
+					"managedFields": []any{
+						map[string]any{
+							"manager":   "kubectl",
+							"operation": "Update",
+						},
+					},
+				},
+			},
+		}
+	}
+
+	s.Run("strips managedFields from []*unstructured.Unstructured", func() {
+		p1 := makePod("pod-1")
+		p2 := makePod("pod-2")
+		out, err := MarshalYaml([]*unstructured.Unstructured{&p1, nil, &p2})
+		s.Require().NoError(err)
+		s.NotContains(out, "managedFields")
+		s.Contains(out, "pod-1")
+		s.Contains(out, "pod-2")
+	})
+
+	s.Run("strips managedFields from []unstructured.Unstructured", func() {
+		out, err := MarshalYaml([]unstructured.Unstructured{makePod("pod-1")})
+		s.Require().NoError(err)
+		s.NotContains(out, "managedFields")
+		s.Contains(out, "pod-1")
+	})
+}
+
 func TestOutput(t *testing.T) {
 	suite.Run(t, new(OutputSuite))
 }

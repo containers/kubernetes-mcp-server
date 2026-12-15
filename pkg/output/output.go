@@ -191,6 +191,16 @@ func MarshalYaml(v any) (string, error) {
 	//	t.SetManagedFields(nil)
 	case *unstructured.Unstructured:
 		t.SetManagedFields(nil)
+	case []*unstructured.Unstructured:
+		for _, item := range t {
+			if item != nil {
+				item.SetManagedFields(nil)
+			}
+		}
+	case []unstructured.Unstructured:
+		for i := range t {
+			t[i].SetManagedFields(nil)
+		}
 	}
 	ret, err := yml.Marshal(v)
 	if err != nil {
