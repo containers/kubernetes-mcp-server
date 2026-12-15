@@ -1059,45 +1059,154 @@
     {
       "taskName": "Audit Multicluster Mesh Health",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/mesh-status-multicluster/mesh-status-multicluster.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "## Mesh health audit\n\n**Overall status: Degraded** — the control plane and observability stack are healthy, but Kiali reports the `bookinfo` data plane as **NOT_READY** in both clusters.\n\n| Mesh cluster | Control plane | Data plane |\n|---|---|---|\n| **east** (Kiali home cluster) | **Healthy** — `istiod` in `istio-system`, version 1.31.5 | **NOT_READY** — monitored namespace `bookinfo` |\n| **west** | **Healthy connectivity** to the data plane from east’s `istiod`; no separate west `istiod` node was reported | **NOT_READY** — monitored namespace `bookinfo` |\n\n**Additional checks:** Grafana, Jaeger, and Prometheus are healthy. Kiali reports healthy connectivity from east’s `istiod` to both clusters’ data planes.\n\n*Audit snapshot: 2026-12-15 06:33:54 UTC.*",
+      "taskJudgeReason": "The reference answer's core information is simply “east.” The model response explicitly identifies the east mesh cluster (as the Kiali home cluster), so it contains the required information. Extra details do not contradict the reference.",
       "difficulty": "medium",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:33:54.360164188Z",
+            "success": true,
+            "name": "kiali_get_mesh_status",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"components\":{\"control_plane\":{\"nodes\":[{\"cluster\":\"east\",\"name\":\"istiod\",\"namespace\":\"istio-system\",\"status\":\"Healthy\",\"version\":\"1.31.5\"}],\"status\":\"Healthy\"},\"data_plane\":{\"monitored_namespaces\":[{\"cluster\":\"east\",\"health\":\"NOT_READY\",\"name\":\"bookinfo\"},{\"cluster\":\"west\",\"health\":\"NOT_READY\",\"name\":\"bookinfo\"}]},\"observability_stack\":{\"grafana\":\"Healthy\",\"jaeger\":\"Healthy\",\"prometheus\":\"Healthy\"}},\"connectivity_graph\":[{\"from\":\"istio-system/istiod\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"Data Plane\",\"to_cluster\":\"west\"},{\"from\":\"istio-system/istiod\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"Data Plane\",\"to_cluster\":\"east\"},{\"from\":\"istio-system/kiali\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"istio-system/jaeger\",\"to_cluster\":\"east\"},{\"from\":\"istio-system/kiali\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"istio-system/Prometheus\",\"to_cluster\":\"east\"},{\"from\":\"istio-system/kiali\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"istio-system/Grafana\",\"to_cluster\":\"east\"},{\"from\":\"istio-system/kiali\",\"from_cluster\":\"east\",\"status\":\"Healthy\",\"to\":\"istio-system/istiod\",\"to_cluster\":\"east\"}],\"environment\":{\"istio_version\":\"1.31.5\",\"kiali_version\":\"v2.37.0-SNAPSHOT\",\"timestamp\":\"2026-12-15T06:33:54Z\",\"trust_domain\":\"cluster.local\"}}"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 366,
+              "totalTokens": 367
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_get_mesh_status",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          },
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:33:55.4423408Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 7253,
+        "outputTokens": 419,
+        "totalTokens": 21468,
+        "promptTokens": 37,
+        "messageTokens": 202,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 2,
+        "toolOutputTokens": 844,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 7253,
+          "outputTokens": 419,
+          "totalTokens": 21468
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 3246,
+        "outputTokens": 148,
+        "totalTokens": 3394
       },
       "setupOutput": {
         "Steps": [],
@@ -1107,16 +1216,110 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_get_mesh_status"
+          },
+          {
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "## Mesh health audit\n\n**Overall status: Degraded** — the control plane and observability stack are healthy, but Kiali reports the `bookinfo` data plane as **NOT_READY** in both clusters.\n\n| Mesh cluster | Control plane | Data plane |\n|---|---|---|\n| **east** (Kiali home cluster) | **Healthy** — `istiod` in `istio-system`, version 1.31.5 | **NOT_READY** — monitored namespace `bookinfo` |\n| **west** | **Healthy connectivity** to the data plane from east’s `istiod`; no separate west `istiod` node was reported | **NOT_READY** — monitored namespace `bookinfo` |\n\n**Additional checks:** Grafana, Jaeger, and Prometheus are healthy. Kiali reports healthy connectivity from east’s `istiod` to both clusters’ data planes.\n\n*Audit snapshot: 2026-12-15 06:33:54 UTC.*"
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 7253,
+            "outputTokens": 419,
+            "totalTokens": 21468,
+            "promptTokens": 37,
+            "messageTokens": 202,
+            "thinkingTokens": 0,
+            "toolInputTokens": 2,
+            "toolOutputTokens": 844,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 7253,
+              "outputTokens": 419,
+              "totalTokens": 21468
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_get_mesh_status",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"components\\\":{\\\"control_plane\\\":{\\\"nodes\\\":[{\\\"cluster\\\":\\\"east\\\",\\\"name\\\":\\\"istiod\\\",\\\"namespace\\\":\\\"istio-system\\\",\\\"status\\\":\\\"Healthy\\\",\\\"version\\\":\\\"1.31.5\\\"}],\\\"status\\\":\\\"Healthy\\\"},\\\"data_plane\\\":{\\\"monitored_namespaces\\\":[{\\\"cluster\\\":\\\"east\\\",\\\"health\\\":\\\"NOT_READY\\\",\\\"name\\\":\\\"bookinfo\\\"},{\\\"cluster\\\":\\\"west\\\",\\\"health\\\":\\\"NOT_READY\\\",\\\"name\\\":\\\"bookinfo\\\"}]},\\\"observability_stack\\\":{\\\"grafana\\\":\\\"Healthy\\\",\\\"jaeger\\\":\\\"Healthy\\\",\\\"prometheus\\\":\\\"Healthy\\\"}},\\\"connectivity_graph\\\":[{\\\"from\\\":\\\"istio-system/istiod\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"Data Plane\\\",\\\"to_cluster\\\":\\\"west\\\"},{\\\"from\\\":\\\"istio-system/istiod\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"Data Plane\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/jaeger\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/Prometheus\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/Grafana\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/istiod\\\",\\\"to_cluster\\\":\\\"east\\\"}],\\\"environment\\\":{\\\"istio_version\\\":\\\"1.31.5\\\",\\\"kiali_version\\\":\\\"v2.37.0-SNAPSHOT\\\",\\\"timestamp\\\":\\\"2026-12-15T06:33:54Z\\\",\\\"trust_domain\\\":\\\"cluster.local\\\"}}\"}],\"resultType\":\"complete\"}"
+            },
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_get_mesh_status",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"components\\\":{\\\"control_plane\\\":{\\\"nodes\\\":[{\\\"cluster\\\":\\\"east\\\",\\\"name\\\":\\\"istiod\\\",\\\"namespace\\\":\\\"istio-system\\\",\\\"status\\\":\\\"Healthy\\\",\\\"version\\\":\\\"1.31.5\\\"}],\\\"status\\\":\\\"Healthy\\\"},\\\"data_plane\\\":{\\\"monitored_namespaces\\\":[{\\\"cluster\\\":\\\"east\\\",\\\"health\\\":\\\"NOT_READY\\\",\\\"name\\\":\\\"bookinfo\\\"},{\\\"cluster\\\":\\\"west\\\",\\\"health\\\":\\\"NOT_READY\\\",\\\"name\\\":\\\"bookinfo\\\"}]},\\\"observability_stack\\\":{\\\"grafana\\\":\\\"Healthy\\\",\\\"jaeger\\\":\\\"Healthy\\\",\\\"prometheus\\\":\\\"Healthy\\\"}},\\\"connectivity_graph\\\":[{\\\"from\\\":\\\"istio-system/istiod\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"Data Plane\\\",\\\"to_cluster\\\":\\\"west\\\"},{\\\"from\\\":\\\"istio-system/istiod\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"Data Plane\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/jaeger\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/Prometheus\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/Grafana\\\",\\\"to_cluster\\\":\\\"east\\\"},{\\\"from\\\":\\\"istio-system/kiali\\\",\\\"from_cluster\\\":\\\"east\\\",\\\"status\\\":\\\"Healthy\\\",\\\"to\\\":\\\"istio-system/istiod\\\",\\\"to_cluster\\\":\\\"east\\\"}],\\\"environment\\\":{\\\"istio_version\\\":\\\"1.31.5\\\",\\\"kiali_version\\\":\\\"v2.37.0-SNAPSHOT\\\",\\\"timestamp\\\":\\\"2026-12-15T06:33:54Z\\\",\\\"trust_domain\\\":\\\"cluster.local\\\"}}\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "## Mesh health audit\n\n**Overall status: Degraded** — the control plane and observability stack are healthy, but Kiali reports the `bookinfo` data plane as **NOT_READY** in both clusters.\n\n| Mesh cluster | Control plane | Data plane |\n|---|---|---|\n| **east** (Kiali home cluster) | **Healthy** — `istiod` in `istio-system`, version 1.31.5 | **NOT_READY** — monitored namespace `bookinfo` |\n| **west** | **Healthy connectivity** to the data plane from east’s `istiod`; no separate west `istiod` node was reported | **NOT_READY** — monitored namespace `bookinfo` |\n\n**Additional checks:** Grafana, Jaeger, and Prometheus are healthy. Kiali reports healthy connectivity from east’s `istiod` to both clusters’ data planes.\n\n*Audit snapshot: 2026-12-15 06:33:54 UTC.*"
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer's core information is simply “east.” The model response explicitly identifies the east mesh cluster (as the Kiali home cluster), so it contains the required information. Extra details do not contradict the reference.",
+            "usage": {
+              "inputTokens": 1625,
+              "outputTokens": 76,
+              "totalTokens": 1701
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer's core information is simply “west.” The model response explicitly identifies and reports on the west mesh cluster, so it contains that required information. Extra details do not contradict the reference.",
+            "usage": {
+              "inputTokens": 1621,
+              "outputTokens": 72,
+              "totalTokens": 1693
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
@@ -1127,45 +1330,161 @@
     {
       "taskName": "Analyze Remote Service Metrics",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/metrics-west-reviews/metrics-west-reviews.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "**Reviews inbound request rate — `bookinfo` namespace**  \n- **Mesh cluster:** `west` (remote; Kiali’s home cluster is `east`)\n- **Average:** **0.954 requests/s**\n- **Minimum / maximum:** **0.954 requests/s** / **0.954 requests/s**\n- **Trend:** Stable\n\nI requested a 10-minute interval, but the metrics response reports an effective rate interval of **414 seconds**. The reported snapshot is at **2026-12-15 06:34 UTC**.",
+      "taskJudgeReason": "The reference answer's core information is simply “reviews.” The model response explicitly identifies the Reviews service, so it semantically contains the required information. The additional metrics and cluster details do not contradict it.",
       "difficulty": "medium",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:01.562016717Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          },
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:02.225916313Z",
+            "success": true,
+            "name": "kiali_get_metrics",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"context\":{\"cluster\":\"west\",\"direction\":\"inbound\",\"namespace\":\"bookinfo\",\"rateInterval\":\"414s\",\"reporter\":\"source\",\"resourceName\":\"reviews\",\"resourceType\":\"service\",\"windowDuration\":\"2s\",\"windowEnd\":\"2026-12-15T06:34:02Z\",\"windowStart\":\"2026-12-15T06:34:00Z\"},\"empty\":false,\"errors\":{\"emptySeries\":false,\"max\":0.04830917874396135,\"min\":0.04830917874396135,\"total\":0.04830917874396135,\"zeroErrors\":false},\"latency\":{\"quantiles\":[{\"avg\":15.495163439226616,\"label\":\"P50\",\"max\":15.495163439226616,\"min\":15.495163439226616,\"stat\":\"0.5\",\"stdDev\":0},{\"avg\":48.75522941579978,\"label\":\"P95\",\"max\":48.75522941579978,\"min\":48.75522941579978,\"stat\":\"0.95\",\"stdDev\":0},{\"avg\":87.9143227923322,\"label\":\"P99\",\"max\":87.9143227923322,\"min\":87.9143227923322,\"stat\":\"0.99\",\"stdDev\":0},{\"avg\":98.79143227923325,\"label\":\"P99.9\",\"max\":98.79143227923325,\"min\":98.79143227923325,\"stat\":\"0.999\",\"stdDev\":0},{\"avg\":18.814459249210106,\"label\":\"Avg\",\"max\":18.814459249210106,\"min\":18.814459249210106,\"stat\":\"avg\",\"stdDev\":0}],\"trend\":{\"bucketAverages\":[18.814459249210106,18.814459249210106,18.814459249210106,18.814459249210106],\"bucketCount\":4,\"endValue\":18.814459249210106,\"maxBucketIndex\":0,\"maxValue\":18.814459249210106,\"pattern\":\"flat\",\"startValue\":18.814459249210106,\"title\":\"Latency (avg)\",\"unit\":\"ms\"}},\"overview\":{\"latency\":{\"avgMs\":18.814459249210106,\"flatSeries\":true,\"p95Ms\":48.75522941579978,\"p99Ms\":87.9143227923322,\"stdDevMs\":0},\"requestRate\":{\"avgPerS\":0.953972597668557,\"stable\":true}},\"sizes\":[{\"metric\":\"request_size\",\"stats\":[{\"constant\":true,\"label\":\"Avg\",\"stats\":{\"avg\":294.91525423728814,\"max\":294.91525423728814,\"min\":294.91525423728814,\"stdDev\":0}},{\"constant\":true,\"label\":\"P50\",\"stats\":{\"avg\":375,\"max\":375,\"min\":375,\"stdDev\":0}},{\"constant\":true,\"label\":\"P95\",\"stats\":{\"avg\":487.5,\"max\":487.5,\"min\":487.5,\"stdDev\":0}},{\"constant\":true,\"label\":\"P99\",\"stats\":{\"avg\":497.5,\"max\":497.5,\"min\":497.5,\"stdDev\":0}}],\"title\":\"Request Size\"},{\"metric\":\"response_size\",\"stats\":[{\"constant\":true,\"label\":\"Avg\",\"stats\":{\"avg\":604.4712428563082,\"max\":604.4712428563082,\"min\":604.4712428563082,\"stdDev\":0}},{\"constant\":true,\"label\":\"P50\",\"stats\":{\"avg\":736.6646129912984,\"max\":736.6646129912984,\"min\":736.6646129912984,\"stdDev\":0}},{\"constant\":true,\"label\":\"P95\",\"stats\":{\"avg\":973.6664612991299,\"max\":973.6664612991299,\"min\":973.6664612991299,\"stdDev\":0}},{\"constant\":true,\"label\":\"P99\",\"stats\":{\"avg\":994.7332922598259,\"max\":994.7332922598259,\"min\":994.7332922598259,\"stdDev\":0}}],\"title\":\"Response Size\"}],\"snapshot\":{\"direction\":\"inbound\",\"reporter\":\"source\",\"latencyP99AvgMs\":87.9143227923322,\"latencyP99MaxMs\":87.9143227923322,\"latencyP99MinMs\":87.9143227923322,\"latencyP99StdDevMs\":0,\"requestRateAvgPerS\":0.953972597668557,\"requestRateMaxPerS\":0.953972597668557,\"requestRateMinPerS\":0.953972597668557},\"traffic\":{\"avg\":0.953972597668557,\"max\":0.953972597668557,\"min\":0.953972597668557,\"stdDev\":0,\"stable\":true},\"throughput\":[{\"name\":\"request_throughput\",\"stable\":true,\"stats\":{\"avg\":281.3393571354829,\"max\":281.3393571354829,\"min\":281.3393571354829,\"stdDev\":0},\"title\":\"Request Throughput\"},{\"name\":\"response_throughput\",\"stable\":true,\"stats\":{\"avg\":576.6454885892371,\"max\":576.6454885892371,\"min\":576.6454885892371,\"stdDev\":0},\"title\":\"Response Throughput\"}]}"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 32,
+              "outputTokens": 1203,
+              "totalTokens": 1235
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_get_metrics",
+                "arguments": {
+                  "direction": "inbound",
+                  "meshCluster": "west",
+                  "namespace": "bookinfo",
+                  "rateInterval": "10m",
+                  "resourceName": "reviews",
+                  "resourceType": "service"
+                }
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 1512,
+        "outputTokens": 316,
+        "totalTokens": 21969,
+        "promptTokens": 60,
+        "messageTokens": 114,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 33,
+        "toolOutputTokens": 1979,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 1512,
+          "outputTokens": 316,
+          "totalTokens": 21969
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 2974,
+        "outputTokens": 140,
+        "totalTokens": 3114
       },
       "setupOutput": {
         "Steps": [],
@@ -1175,16 +1494,124 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_get_metrics"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "**Reviews inbound request rate — `bookinfo` namespace**  \n- **Mesh cluster:** `west` (remote; Kiali’s home cluster is `east`)\n- **Average:** **0.954 requests/s**\n- **Minimum / maximum:** **0.954 requests/s** / **0.954 requests/s**\n- **Trend:** Stable\n\nI requested a 10-minute interval, but the metrics response reports an effective rate interval of **414 seconds**. The reported snapshot is at **2026-12-15 06:34 UTC**."
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 1512,
+            "outputTokens": 316,
+            "totalTokens": 21969,
+            "promptTokens": 60,
+            "messageTokens": 114,
+            "thinkingTokens": 0,
+            "toolInputTokens": 33,
+            "toolOutputTokens": 1979,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 1512,
+              "outputTokens": 316,
+              "totalTokens": 21969
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            },
+            {
+              "title": "kiali_get_metrics",
+              "status": "completed",
+              "rawInput": {
+                "direction": "inbound",
+                "meshCluster": "west",
+                "namespace": "bookinfo",
+                "rateInterval": "10m",
+                "resourceName": "reviews",
+                "resourceType": "service"
+              },
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"context\\\":{\\\"cluster\\\":\\\"west\\\",\\\"direction\\\":\\\"inbound\\\",\\\"namespace\\\":\\\"bookinfo\\\",\\\"rateInterval\\\":\\\"414s\\\",\\\"reporter\\\":\\\"source\\\",\\\"resourceName\\\":\\\"reviews\\\",\\\"resourceType\\\":\\\"service\\\",\\\"windowDuration\\\":\\\"2s\\\",\\\"windowEnd\\\":\\\"2026-12-15T06:34:02Z\\\",\\\"windowStart\\\":\\\"2026-12-15T06:34:00Z\\\"},\\\"empty\\\":false,\\\"errors\\\":{\\\"emptySeries\\\":false,\\\"max\\\":0.04830917874396135,\\\"min\\\":0.04830917874396135,\\\"total\\\":0.04830917874396135,\\\"zeroErrors\\\":false},\\\"latency\\\":{\\\"quantiles\\\":[{\\\"avg\\\":15.495163439226616,\\\"label\\\":\\\"P50\\\",\\\"max\\\":15.495163439226616,\\\"min\\\":15.495163439226616,\\\"stat\\\":\\\"0.5\\\",\\\"stdDev\\\":0},{\\\"avg\\\":48.75522941579978,\\\"label\\\":\\\"P95\\\",\\\"max\\\":48.75522941579978,\\\"min\\\":48.75522941579978,\\\"stat\\\":\\\"0.95\\\",\\\"stdDev\\\":0},{\\\"avg\\\":87.9143227923322,\\\"label\\\":\\\"P99\\\",\\\"max\\\":87.9143227923322,\\\"min\\\":87.9143227923322,\\\"stat\\\":\\\"0.99\\\",\\\"stdDev\\\":0},{\\\"avg\\\":98.79143227923325,\\\"label\\\":\\\"P99.9\\\",\\\"max\\\":98.79143227923325,\\\"min\\\":98.79143227923325,\\\"stat\\\":\\\"0.999\\\",\\\"stdDev\\\":0},{\\\"avg\\\":18.814459249210106,\\\"label\\\":\\\"Avg\\\",\\\"max\\\":18.814459249210106,\\\"min\\\":18.814459249210106,\\\"stat\\\":\\\"avg\\\",\\\"stdDev\\\":0}],\\\"trend\\\":{\\\"bucketAverages\\\":[18.814459249210106,18.814459249210106,18.814459249210106,18.814459249210106],\\\"bucketCount\\\":4,\\\"endValue\\\":18.814459249210106,\\\"maxBucketIndex\\\":0,\\\"maxValue\\\":18.814459249210106,\\\"pattern\\\":\\\"flat\\\",\\\"startValue\\\":18.814459249210106,\\\"title\\\":\\\"Latency (avg)\\\",\\\"unit\\\":\\\"ms\\\"}},\\\"overview\\\":{\\\"latency\\\":{\\\"avgMs\\\":18.814459249210106,\\\"flatSeries\\\":true,\\\"p95Ms\\\":48.75522941579978,\\\"p99Ms\\\":87.9143227923322,\\\"stdDevMs\\\":0},\\\"requestRate\\\":{\\\"avgPerS\\\":0.953972597668557,\\\"stable\\\":true}},\\\"sizes\\\":[{\\\"metric\\\":\\\"request_size\\\",\\\"stats\\\":[{\\\"constant\\\":true,\\\"label\\\":\\\"Avg\\\",\\\"stats\\\":{\\\"avg\\\":294.91525423728814,\\\"max\\\":294.91525423728814,\\\"min\\\":294.91525423728814,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P50\\\",\\\"stats\\\":{\\\"avg\\\":375,\\\"max\\\":375,\\\"min\\\":375,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P95\\\",\\\"stats\\\":{\\\"avg\\\":487.5,\\\"max\\\":487.5,\\\"min\\\":487.5,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P99\\\",\\\"stats\\\":{\\\"avg\\\":497.5,\\\"max\\\":497.5,\\\"min\\\":497.5,\\\"stdDev\\\":0}}],\\\"title\\\":\\\"Request Size\\\"},{\\\"metric\\\":\\\"response_size\\\",\\\"stats\\\":[{\\\"constant\\\":true,\\\"label\\\":\\\"Avg\\\",\\\"stats\\\":{\\\"avg\\\":604.4712428563082,\\\"max\\\":604.4712428563082,\\\"min\\\":604.4712428563082,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P50\\\",\\\"stats\\\":{\\\"avg\\\":736.6646129912984,\\\"max\\\":736.6646129912984,\\\"min\\\":736.6646129912984,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P95\\\",\\\"stats\\\":{\\\"avg\\\":973.6664612991299,\\\"max\\\":973.6664612991299,\\\"min\\\":973.6664612991299,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P99\\\",\\\"stats\\\":{\\\"avg\\\":994.7332922598259,\\\"max\\\":994.7332922598259,\\\"min\\\":994.7332922598259,\\\"stdDev\\\":0}}],\\\"title\\\":\\\"Response Size\\\"}],\\\"snapshot\\\":{\\\"direction\\\":\\\"inbound\\\",\\\"reporter\\\":\\\"source\\\",\\\"latencyP99AvgMs\\\":87.9143227923322,\\\"latencyP99MaxMs\\\":87.9143227923322,\\\"latencyP99MinMs\\\":87.9143227923322,\\\"latencyP99StdDevMs\\\":0,\\\"requestRateAvgPerS\\\":0.953972597668557,\\\"requestRateMaxPerS\\\":0.953972597668557,\\\"requestRateMinPerS\\\":0.953972597668557},\\\"traffic\\\":{\\\"avg\\\":0.953972597668557,\\\"max\\\":0.953972597668557,\\\"min\\\":0.953972597668557,\\\"stdDev\\\":0,\\\"stable\\\":true},\\\"throughput\\\":[{\\\"name\\\":\\\"request_throughput\\\",\\\"stable\\\":true,\\\"stats\\\":{\\\"avg\\\":281.3393571354829,\\\"max\\\":281.3393571354829,\\\"min\\\":281.3393571354829,\\\"stdDev\\\":0},\\\"title\\\":\\\"Request Throughput\\\"},{\\\"name\\\":\\\"response_throughput\\\",\\\"stable\\\":true,\\\"stats\\\":{\\\"avg\\\":576.6454885892371,\\\"max\\\":576.6454885892371,\\\"min\\\":576.6454885892371,\\\"stdDev\\\":0},\\\"title\\\":\\\"Response Throughput\\\"}]}\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_get_metrics",
+                "status": "completed",
+                "rawInput": {
+                  "direction": "inbound",
+                  "meshCluster": "west",
+                  "namespace": "bookinfo",
+                  "rateInterval": "10m",
+                  "resourceName": "reviews",
+                  "resourceType": "service"
+                },
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"context\\\":{\\\"cluster\\\":\\\"west\\\",\\\"direction\\\":\\\"inbound\\\",\\\"namespace\\\":\\\"bookinfo\\\",\\\"rateInterval\\\":\\\"414s\\\",\\\"reporter\\\":\\\"source\\\",\\\"resourceName\\\":\\\"reviews\\\",\\\"resourceType\\\":\\\"service\\\",\\\"windowDuration\\\":\\\"2s\\\",\\\"windowEnd\\\":\\\"2026-12-15T06:34:02Z\\\",\\\"windowStart\\\":\\\"2026-12-15T06:34:00Z\\\"},\\\"empty\\\":false,\\\"errors\\\":{\\\"emptySeries\\\":false,\\\"max\\\":0.04830917874396135,\\\"min\\\":0.04830917874396135,\\\"total\\\":0.04830917874396135,\\\"zeroErrors\\\":false},\\\"latency\\\":{\\\"quantiles\\\":[{\\\"avg\\\":15.495163439226616,\\\"label\\\":\\\"P50\\\",\\\"max\\\":15.495163439226616,\\\"min\\\":15.495163439226616,\\\"stat\\\":\\\"0.5\\\",\\\"stdDev\\\":0},{\\\"avg\\\":48.75522941579978,\\\"label\\\":\\\"P95\\\",\\\"max\\\":48.75522941579978,\\\"min\\\":48.75522941579978,\\\"stat\\\":\\\"0.95\\\",\\\"stdDev\\\":0},{\\\"avg\\\":87.9143227923322,\\\"label\\\":\\\"P99\\\",\\\"max\\\":87.9143227923322,\\\"min\\\":87.9143227923322,\\\"stat\\\":\\\"0.99\\\",\\\"stdDev\\\":0},{\\\"avg\\\":98.79143227923325,\\\"label\\\":\\\"P99.9\\\",\\\"max\\\":98.79143227923325,\\\"min\\\":98.79143227923325,\\\"stat\\\":\\\"0.999\\\",\\\"stdDev\\\":0},{\\\"avg\\\":18.814459249210106,\\\"label\\\":\\\"Avg\\\",\\\"max\\\":18.814459249210106,\\\"min\\\":18.814459249210106,\\\"stat\\\":\\\"avg\\\",\\\"stdDev\\\":0}],\\\"trend\\\":{\\\"bucketAverages\\\":[18.814459249210106,18.814459249210106,18.814459249210106,18.814459249210106],\\\"bucketCount\\\":4,\\\"endValue\\\":18.814459249210106,\\\"maxBucketIndex\\\":0,\\\"maxValue\\\":18.814459249210106,\\\"pattern\\\":\\\"flat\\\",\\\"startValue\\\":18.814459249210106,\\\"title\\\":\\\"Latency (avg)\\\",\\\"unit\\\":\\\"ms\\\"}},\\\"overview\\\":{\\\"latency\\\":{\\\"avgMs\\\":18.814459249210106,\\\"flatSeries\\\":true,\\\"p95Ms\\\":48.75522941579978,\\\"p99Ms\\\":87.9143227923322,\\\"stdDevMs\\\":0},\\\"requestRate\\\":{\\\"avgPerS\\\":0.953972597668557,\\\"stable\\\":true}},\\\"sizes\\\":[{\\\"metric\\\":\\\"request_size\\\",\\\"stats\\\":[{\\\"constant\\\":true,\\\"label\\\":\\\"Avg\\\",\\\"stats\\\":{\\\"avg\\\":294.91525423728814,\\\"max\\\":294.91525423728814,\\\"min\\\":294.91525423728814,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P50\\\",\\\"stats\\\":{\\\"avg\\\":375,\\\"max\\\":375,\\\"min\\\":375,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P95\\\",\\\"stats\\\":{\\\"avg\\\":487.5,\\\"max\\\":487.5,\\\"min\\\":487.5,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P99\\\",\\\"stats\\\":{\\\"avg\\\":497.5,\\\"max\\\":497.5,\\\"min\\\":497.5,\\\"stdDev\\\":0}}],\\\"title\\\":\\\"Request Size\\\"},{\\\"metric\\\":\\\"response_size\\\",\\\"stats\\\":[{\\\"constant\\\":true,\\\"label\\\":\\\"Avg\\\",\\\"stats\\\":{\\\"avg\\\":604.4712428563082,\\\"max\\\":604.4712428563082,\\\"min\\\":604.4712428563082,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P50\\\",\\\"stats\\\":{\\\"avg\\\":736.6646129912984,\\\"max\\\":736.6646129912984,\\\"min\\\":736.6646129912984,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P95\\\",\\\"stats\\\":{\\\"avg\\\":973.6664612991299,\\\"max\\\":973.6664612991299,\\\"min\\\":973.6664612991299,\\\"stdDev\\\":0}},{\\\"constant\\\":true,\\\"label\\\":\\\"P99\\\",\\\"stats\\\":{\\\"avg\\\":994.7332922598259,\\\"max\\\":994.7332922598259,\\\"min\\\":994.7332922598259,\\\"stdDev\\\":0}}],\\\"title\\\":\\\"Response Size\\\"}],\\\"snapshot\\\":{\\\"direction\\\":\\\"inbound\\\",\\\"reporter\\\":\\\"source\\\",\\\"latencyP99AvgMs\\\":87.9143227923322,\\\"latencyP99MaxMs\\\":87.9143227923322,\\\"latencyP99MinMs\\\":87.9143227923322,\\\"latencyP99StdDevMs\\\":0,\\\"requestRateAvgPerS\\\":0.953972597668557,\\\"requestRateMaxPerS\\\":0.953972597668557,\\\"requestRateMinPerS\\\":0.953972597668557},\\\"traffic\\\":{\\\"avg\\\":0.953972597668557,\\\"max\\\":0.953972597668557,\\\"min\\\":0.953972597668557,\\\"stdDev\\\":0,\\\"stable\\\":true},\\\"throughput\\\":[{\\\"name\\\":\\\"request_throughput\\\",\\\"stable\\\":true,\\\"stats\\\":{\\\"avg\\\":281.3393571354829,\\\"max\\\":281.3393571354829,\\\"min\\\":281.3393571354829,\\\"stdDev\\\":0},\\\"title\\\":\\\"Request Throughput\\\"},{\\\"name\\\":\\\"response_throughput\\\",\\\"stable\\\":true,\\\"stats\\\":{\\\"avg\\\":576.6454885892371,\\\"max\\\":576.6454885892371,\\\"min\\\":576.6454885892371,\\\"stdDev\\\":0},\\\"title\\\":\\\"Response Throughput\\\"}]}\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "**Reviews inbound request rate — `bookinfo` namespace**  \n- **Mesh cluster:** `west` (remote; Kiali’s home cluster is `east`)\n- **Average:** **0.954 requests/s**\n- **Minimum / maximum:** **0.954 requests/s** / **0.954 requests/s**\n- **Trend:** Stable\n\nI requested a 10-minute interval, but the metrics response reports an effective rate interval of **414 seconds**. The reported snapshot is at **2026-12-15 06:34 UTC**."
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer's core information is simply “reviews.” The model response explicitly identifies the Reviews service, so it semantically contains the required information. The additional metrics and cluster details do not contradict it.",
+            "usage": {
+              "inputTokens": 1490,
+              "outputTokens": 73,
+              "totalTokens": 1563
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer's core information is that the metrics are from the west cluster. The model response explicitly identifies the mesh cluster as west, so it contains the required information.",
+            "usage": {
+              "inputTokens": 1484,
+              "outputTokens": 67,
+              "totalTokens": 1551
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
@@ -1195,45 +1622,104 @@
     {
       "taskName": "Discover Accessible Mesh Clusters",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/resource-list-clusters/resource-list-clusters.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "Kiali can access these mesh clusters:\n\n- **east** — Home cluster (where Kiali is running)\n- **west** — Not the home cluster",
+      "taskJudgeReason": "The reference answer identifies the home cluster as “home.” The model response instead names “east” as the home cluster, so it does not contain the reference’s core information and gives a different cluster name.",
       "difficulty": "easy",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:07.610004249Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 163,
+        "outputTokens": 52,
+        "totalTokens": 13514,
+        "promptTokens": 33,
+        "messageTokens": 31,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 1,
+        "toolOutputTokens": 109,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 163,
+          "outputTokens": 52,
+          "totalTokens": 13514
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 4658,
+        "outputTokens": 317,
+        "totalTokens": 4975
       },
       "setupOutput": {
         "Steps": [],
@@ -1243,16 +1729,100 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "Kiali can access these mesh clusters:\n\n- **east** — Home cluster (where Kiali is running)\n- **west** — Not the home cluster"
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 163,
+            "outputTokens": 52,
+            "totalTokens": 13514,
+            "promptTokens": 33,
+            "messageTokens": 31,
+            "thinkingTokens": 0,
+            "toolInputTokens": 1,
+            "toolOutputTokens": 109,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 163,
+              "outputTokens": 52,
+              "totalTokens": 13514
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "Kiali can access these mesh clusters:\n\n- **east** — Home cluster (where Kiali is running)\n- **west** — Not the home cluster"
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer identifies the home cluster as “home.” The model response instead names “east” as the home cluster, so it does not contain the reference’s core information and gives a different cluster name.",
+            "usage": {
+              "inputTokens": 2109,
+              "outputTokens": 170,
+              "totalTokens": 2279
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer identifies “east.” The model response explicitly includes east as a mesh cluster and labels it the home cluster where Kiali is running, so it contains the reference information. The additional mention of west does not contradict it.",
+            "usage": {
+              "inputTokens": 1280,
+              "outputTokens": 79,
+              "totalTokens": 1359
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer identifies the cluster name west. The model response explicitly lists west as an accessible mesh cluster, so it contains the core information required by the CONTAINS criterion.",
+            "usage": {
+              "inputTokens": 1269,
+              "outputTokens": 68,
+              "totalTokens": 1337
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
@@ -1263,45 +1833,159 @@
     {
       "taskName": "Inspect Remote Cluster Workload",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/resource-remote-workload/resource-remote-workload.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "Kiali can access two mesh clusters: **east** (home) and **west** (remote).\n\nThe **reviews-v2** workload is on **west** in the `bookinfo` namespace. It is a Deployment with **1/1 replicas available** and is **Healthy**. Its pod and Istio sidecar are Ready, the proxy configuration is synced, and reported inbound and outbound traffic success rates are both **100%**.",
+      "taskJudgeReason": "The reference answer is solely “reviews-v2.” The model response explicitly identifies the workload as reviews-v2, so it contains the reference’s core information. The additional details about cluster, namespace, status, and health do not contradict it.",
       "difficulty": "medium",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:14.8362931Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          },
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:15.43721568Z",
+            "success": true,
+            "name": "kiali_get_resource_details",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"associated_services\":[\"reviews\"],\"istio\":{\"istio_sidecar\":true,\"is_ambient\":false,\"is_gateway\":false,\"is_waypoint\":false,\"is_ztunnel\":false,\"mode\":\"Sidecar\",\"proxy_version\":\"1.31.5\",\"sync_status\":{\"CDS\":\"Synced\",\"EDS\":\"Synced\",\"LDS\":\"Synced\",\"RDS\":\"Synced\"},\"validations\":[\"details\",\"ratings\",\"reviews-v2\",\"productpage\",\"reviews\"]},\"pods\":[{\"containers\":[\"reviews\"],\"istio_init\":\"Ready\",\"istio_proxy\":\"Ready\",\"name\":\"reviews-v2-6654685b49-bcrm5\",\"status\":\"Running\"}],\"status\":{\"overall\":\"Healthy\",\"replicas\":{\"available\":1,\"current\":1,\"desired\":1},\"traffic_success_rate\":{\"inbound\":\"100%\",\"outbound\":\"100%\"}},\"workload\":{\"created_at\":\"2026-12-15T06:27:09Z\",\"kind\":\"Deployment\",\"labels\":{\"app\":\"reviews\",\"pod-template-hash\":\"6654685b49\",\"version\":\"v2\"},\"name\":\"reviews-v2\",\"namespace\":\"bookinfo\",\"service_account\":\"bookinfo-reviews\"}}"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 25,
+              "outputTokens": 270,
+              "totalTokens": 295
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_get_resource_details",
+                "arguments": {
+                  "meshCluster": "west",
+                  "namespaces": "bookinfo",
+                  "resourceName": "reviews-v2",
+                  "resourceType": "workload"
+                }
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 563,
+        "outputTokens": 152,
+        "totalTokens": 20836,
+        "promptTokens": 50,
+        "messageTokens": 90,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 26,
+        "toolOutputTokens": 635,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 563,
+          "outputTokens": 152,
+          "totalTokens": 20836
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 2853,
+        "outputTokens": 147,
+        "totalTokens": 3000
       },
       "setupOutput": {
         "Steps": [],
@@ -1311,16 +1995,120 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_get_resource_details"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "Kiali can access two mesh clusters: **east** (home) and **west** (remote).\n\nThe **reviews-v2** workload is on **west** in the `bookinfo` namespace. It is a Deployment with **1/1 replicas available** and is **Healthy**. Its pod and Istio sidecar are Ready, the proxy configuration is synced, and reported inbound and outbound traffic success rates are both **100%**."
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 563,
+            "outputTokens": 152,
+            "totalTokens": 20836,
+            "promptTokens": 50,
+            "messageTokens": 90,
+            "thinkingTokens": 0,
+            "toolInputTokens": 26,
+            "toolOutputTokens": 635,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 563,
+              "outputTokens": 152,
+              "totalTokens": 20836
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            },
+            {
+              "title": "kiali_get_resource_details",
+              "status": "completed",
+              "rawInput": {
+                "meshCluster": "west",
+                "namespaces": "bookinfo",
+                "resourceName": "reviews-v2",
+                "resourceType": "workload"
+              },
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"associated_services\\\":[\\\"reviews\\\"],\\\"istio\\\":{\\\"istio_sidecar\\\":true,\\\"is_ambient\\\":false,\\\"is_gateway\\\":false,\\\"is_waypoint\\\":false,\\\"is_ztunnel\\\":false,\\\"mode\\\":\\\"Sidecar\\\",\\\"proxy_version\\\":\\\"1.31.5\\\",\\\"sync_status\\\":{\\\"CDS\\\":\\\"Synced\\\",\\\"EDS\\\":\\\"Synced\\\",\\\"LDS\\\":\\\"Synced\\\",\\\"RDS\\\":\\\"Synced\\\"},\\\"validations\\\":[\\\"details\\\",\\\"ratings\\\",\\\"reviews-v2\\\",\\\"productpage\\\",\\\"reviews\\\"]},\\\"pods\\\":[{\\\"containers\\\":[\\\"reviews\\\"],\\\"istio_init\\\":\\\"Ready\\\",\\\"istio_proxy\\\":\\\"Ready\\\",\\\"name\\\":\\\"reviews-v2-6654685b49-bcrm5\\\",\\\"status\\\":\\\"Running\\\"}],\\\"status\\\":{\\\"overall\\\":\\\"Healthy\\\",\\\"replicas\\\":{\\\"available\\\":1,\\\"current\\\":1,\\\"desired\\\":1},\\\"traffic_success_rate\\\":{\\\"inbound\\\":\\\"100%\\\",\\\"outbound\\\":\\\"100%\\\"}},\\\"workload\\\":{\\\"created_at\\\":\\\"2026-12-15T06:27:09Z\\\",\\\"kind\\\":\\\"Deployment\\\",\\\"labels\\\":{\\\"app\\\":\\\"reviews\\\",\\\"pod-template-hash\\\":\\\"6654685b49\\\",\\\"version\\\":\\\"v2\\\"},\\\"name\\\":\\\"reviews-v2\\\",\\\"namespace\\\":\\\"bookinfo\\\",\\\"service_account\\\":\\\"bookinfo-reviews\\\"}}\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_get_resource_details",
+                "status": "completed",
+                "rawInput": {
+                  "meshCluster": "west",
+                  "namespaces": "bookinfo",
+                  "resourceName": "reviews-v2",
+                  "resourceType": "workload"
+                },
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"associated_services\\\":[\\\"reviews\\\"],\\\"istio\\\":{\\\"istio_sidecar\\\":true,\\\"is_ambient\\\":false,\\\"is_gateway\\\":false,\\\"is_waypoint\\\":false,\\\"is_ztunnel\\\":false,\\\"mode\\\":\\\"Sidecar\\\",\\\"proxy_version\\\":\\\"1.31.5\\\",\\\"sync_status\\\":{\\\"CDS\\\":\\\"Synced\\\",\\\"EDS\\\":\\\"Synced\\\",\\\"LDS\\\":\\\"Synced\\\",\\\"RDS\\\":\\\"Synced\\\"},\\\"validations\\\":[\\\"details\\\",\\\"ratings\\\",\\\"reviews-v2\\\",\\\"productpage\\\",\\\"reviews\\\"]},\\\"pods\\\":[{\\\"containers\\\":[\\\"reviews\\\"],\\\"istio_init\\\":\\\"Ready\\\",\\\"istio_proxy\\\":\\\"Ready\\\",\\\"name\\\":\\\"reviews-v2-6654685b49-bcrm5\\\",\\\"status\\\":\\\"Running\\\"}],\\\"status\\\":{\\\"overall\\\":\\\"Healthy\\\",\\\"replicas\\\":{\\\"available\\\":1,\\\"current\\\":1,\\\"desired\\\":1},\\\"traffic_success_rate\\\":{\\\"inbound\\\":\\\"100%\\\",\\\"outbound\\\":\\\"100%\\\"}},\\\"workload\\\":{\\\"created_at\\\":\\\"2026-12-15T06:27:09Z\\\",\\\"kind\\\":\\\"Deployment\\\",\\\"labels\\\":{\\\"app\\\":\\\"reviews\\\",\\\"pod-template-hash\\\":\\\"6654685b49\\\",\\\"version\\\":\\\"v2\\\"},\\\"name\\\":\\\"reviews-v2\\\",\\\"namespace\\\":\\\"bookinfo\\\",\\\"service_account\\\":\\\"bookinfo-reviews\\\"}}\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "Kiali can access two mesh clusters: **east** (home) and **west** (remote).\n\nThe **reviews-v2** workload is on **west** in the `bookinfo` namespace. It is a Deployment with **1/1 replicas available** and is **Healthy**. Its pod and Istio sidecar are Ready, the proxy configuration is synced, and reported inbound and outbound traffic success rates are both **100%**."
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer is solely “reviews-v2.” The model response explicitly identifies the workload as reviews-v2, so it contains the reference’s core information. The additional details about cluster, namespace, status, and health do not contradict it.",
+            "usage": {
+              "inputTokens": 1436,
+              "outputTokens": 81,
+              "totalTokens": 1517
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer identifies the cluster as west. The model response explicitly states that the reviews-v2 workload is on west, so it includes the reference's core information.",
+            "usage": {
+              "inputTokens": 1417,
+              "outputTokens": 66,
+              "totalTokens": 1483
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
@@ -1331,45 +2119,158 @@
     {
       "taskName": "Visualize West Cluster Traffic",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/topology-west-cluster-graph/topology-west-cluster-graph.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "## Bookinfo workload traffic graph — remote cluster **west**\n\nThe graph shows workloads in the `bookinfo` namespace and their HTTP traffic:\n\n- `istio-ingressgateway` → `productpage (v1)`\n- `productpage (v1)` → `details (v1)` and `reviews (v1/v2/v3)`\n- `reviews (v2)` and `reviews (v3)` → `ratings (v1)`\n\nThe listed successful flows are healthy and use mTLS. One additional `productpage` → `reviews` edge is marked as a failure, without a version-specific target. Overall, the namespace has 6 workloads, 4 healthy and 2 not ready; the graph reports a 0% total error rate for its health summary.\n\nThis graph represents **west**, the remote mesh cluster—not Kiali’s home cluster, **east**.",
+      "taskJudgeReason": "The reference answer is “west.” The model response explicitly identifies the remote mesh cluster as west, including in the title and concluding sentence, so it contains the required core information.",
       "difficulty": "medium",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:19.79768027Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          },
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:20.434247895Z",
+            "success": true,
+            "name": "kiali_get_mesh_traffic_graph",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"graphType\":\"workload\",\"health\":{\"overallStatus\":\"HEALTHY\",\"availability\":66.66666666666666,\"totalErrorRate\":0,\"namespaceCount\":1,\"entityCounts\":{\"apps\":{\"total\":0,\"healthy\":0,\"degraded\":0,\"unhealthy\":0,\"notReady\":0},\"services\":{\"total\":0,\"healthy\":0,\"degraded\":0,\"unhealthy\":0,\"notReady\":0},\"workloads\":{\"total\":6,\"healthy\":4,\"degraded\":0,\"unhealthy\":0,\"notReady\":2}},\"namespaceSummary\":{\"bookinfo\":{\"status\":\"HEALTHY\",\"availability\":66.66666666666666,\"errorRate\":0,\"apps\":{\"total\":0,\"healthy\":0,\"degraded\":0,\"unhealthy\":0,\"notReady\":0},\"services\":{\"total\":0,\"healthy\":0,\"degraded\":0,\"unhealthy\":0,\"notReady\":0},\"workloads\":{\"total\":6,\"healthy\":4,\"degraded\":0,\"unhealthy\":0,\"notReady\":2}}},\"timestamp\":\"2026-12-15T06:34:20Z\",\"rateInterval\":\"10m\"},\"namespaces\":[\"bookinfo\"],\"nodes\":[{\"name\":\"details\",\"type\":\"workload\",\"version\":\"v1\"},{\"name\":\"productpage\",\"type\":\"workload\",\"version\":\"v1\"},{\"name\":\"istio-ingressgateway\",\"type\":\"workload\",\"version\":\"latest\"},{\"name\":\"ratings\",\"type\":\"workload\",\"version\":\"v1\"},{\"name\":\"reviews\",\"type\":\"service\"},{\"name\":\"reviews\",\"type\":\"workload\",\"version\":\"v1\"},{\"name\":\"reviews\",\"type\":\"workload\",\"version\":\"v2\"},{\"name\":\"reviews\",\"type\":\"workload\",\"version\":\"v3\"}],\"traffic\":[{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":4,\"source\":\"reviews (v2)\",\"target\":\"ratings (v1)\",\"throughput\":\"235\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":46,\"source\":\"productpage (v1)\",\"target\":\"reviews (v2)\",\"throughput\":\"357\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":9,\"source\":\"productpage (v1)\",\"target\":\"details (v1)\",\"throughput\":\"871\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":19,\"source\":\"productpage (v1)\",\"target\":\"reviews (v1)\",\"throughput\":\"301\"},{\"health\":\"Failure\",\"protocol\":\"http\",\"responseTimeMs\":95,\"source\":\"productpage (v1)\",\"target\":\"reviews\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":46,\"source\":\"productpage (v1)\",\"target\":\"reviews (v3)\",\"throughput\":\"371\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":98,\"source\":\"istio-ingressgateway (latest)\",\"target\":\"productpage (v1)\",\"throughput\":\"12979\"},{\"health\":\"Healthy\",\"mTLS\":true,\"protocol\":\"http\",\"responseTimeMs\":4,\"source\":\"reviews (v3)\",\"target\":\"ratings (v1)\",\"throughput\":\"256\"}]}"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 18,
+              "outputTokens": 751,
+              "totalTokens": 769
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_get_mesh_traffic_graph",
+                "arguments": {
+                  "graphType": "workload",
+                  "meshCluster": "west",
+                  "namespaces": "bookinfo"
+                }
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 1032,
+        "outputTokens": 237,
+        "totalTokens": 21370,
+        "promptTokens": 40,
+        "messageTokens": 182,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 19,
+        "toolOutputTokens": 1482,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 1032,
+          "outputTokens": 237,
+          "totalTokens": 21370
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 3178,
+        "outputTokens": 154,
+        "totalTokens": 3332
       },
       "setupOutput": {
         "Steps": [],
@@ -1379,16 +2280,118 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_get_mesh_traffic_graph"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "## Bookinfo workload traffic graph — remote cluster **west**\n\nThe graph shows workloads in the `bookinfo` namespace and their HTTP traffic:\n\n- `istio-ingressgateway` → `productpage (v1)`\n- `productpage (v1)` → `details (v1)` and `reviews (v1/v2/v3)`\n- `reviews (v2)` and `reviews (v3)` → `ratings (v1)`\n\nThe listed successful flows are healthy and use mTLS. One additional `productpage` → `reviews` edge is marked as a failure, without a version-specific target. Overall, the namespace has 6 workloads, 4 healthy and 2 not ready; the graph reports a 0% total error rate for its health summary.\n\nThis graph represents **west**, the remote mesh cluster—not Kiali’s home cluster, **east**."
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 1032,
+            "outputTokens": 237,
+            "totalTokens": 21370,
+            "promptTokens": 40,
+            "messageTokens": 182,
+            "thinkingTokens": 0,
+            "toolInputTokens": 19,
+            "toolOutputTokens": 1482,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 1032,
+              "outputTokens": 237,
+              "totalTokens": 21370
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            },
+            {
+              "title": "kiali_get_mesh_traffic_graph",
+              "status": "completed",
+              "rawInput": {
+                "graphType": "workload",
+                "meshCluster": "west",
+                "namespaces": "bookinfo"
+              },
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"graphType\\\":\\\"workload\\\",\\\"health\\\":{\\\"overallStatus\\\":\\\"HEALTHY\\\",\\\"availability\\\":66.66666666666666,\\\"totalErrorRate\\\":0,\\\"namespaceCount\\\":1,\\\"entityCounts\\\":{\\\"apps\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"services\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"workloads\\\":{\\\"total\\\":6,\\\"healthy\\\":4,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":2}},\\\"namespaceSummary\\\":{\\\"bookinfo\\\":{\\\"status\\\":\\\"HEALTHY\\\",\\\"availability\\\":66.66666666666666,\\\"errorRate\\\":0,\\\"apps\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"services\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"workloads\\\":{\\\"total\\\":6,\\\"healthy\\\":4,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":2}}},\\\"timestamp\\\":\\\"2026-12-15T06:34:20Z\\\",\\\"rateInterval\\\":\\\"10m\\\"},\\\"namespaces\\\":[\\\"bookinfo\\\"],\\\"nodes\\\":[{\\\"name\\\":\\\"details\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"productpage\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"istio-ingressgateway\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"latest\\\"},{\\\"name\\\":\\\"ratings\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"service\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v2\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v3\\\"}],\\\"traffic\\\":[{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":4,\\\"source\\\":\\\"reviews (v2)\\\",\\\"target\\\":\\\"ratings (v1)\\\",\\\"throughput\\\":\\\"235\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":46,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v2)\\\",\\\"throughput\\\":\\\"357\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":9,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"details (v1)\\\",\\\"throughput\\\":\\\"871\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":19,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v1)\\\",\\\"throughput\\\":\\\"301\\\"},{\\\"health\\\":\\\"Failure\\\",\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":95,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":46,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v3)\\\",\\\"throughput\\\":\\\"371\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":98,\\\"source\\\":\\\"istio-ingressgateway (latest)\\\",\\\"target\\\":\\\"productpage (v1)\\\",\\\"throughput\\\":\\\"12979\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":4,\\\"source\\\":\\\"reviews (v3)\\\",\\\"target\\\":\\\"ratings (v1)\\\",\\\"throughput\\\":\\\"256\\\"}]}\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_get_mesh_traffic_graph",
+                "status": "completed",
+                "rawInput": {
+                  "graphType": "workload",
+                  "meshCluster": "west",
+                  "namespaces": "bookinfo"
+                },
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"graphType\\\":\\\"workload\\\",\\\"health\\\":{\\\"overallStatus\\\":\\\"HEALTHY\\\",\\\"availability\\\":66.66666666666666,\\\"totalErrorRate\\\":0,\\\"namespaceCount\\\":1,\\\"entityCounts\\\":{\\\"apps\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"services\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"workloads\\\":{\\\"total\\\":6,\\\"healthy\\\":4,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":2}},\\\"namespaceSummary\\\":{\\\"bookinfo\\\":{\\\"status\\\":\\\"HEALTHY\\\",\\\"availability\\\":66.66666666666666,\\\"errorRate\\\":0,\\\"apps\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"services\\\":{\\\"total\\\":0,\\\"healthy\\\":0,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":0},\\\"workloads\\\":{\\\"total\\\":6,\\\"healthy\\\":4,\\\"degraded\\\":0,\\\"unhealthy\\\":0,\\\"notReady\\\":2}}},\\\"timestamp\\\":\\\"2026-12-15T06:34:20Z\\\",\\\"rateInterval\\\":\\\"10m\\\"},\\\"namespaces\\\":[\\\"bookinfo\\\"],\\\"nodes\\\":[{\\\"name\\\":\\\"details\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"productpage\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"istio-ingressgateway\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"latest\\\"},{\\\"name\\\":\\\"ratings\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"service\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v1\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v2\\\"},{\\\"name\\\":\\\"reviews\\\",\\\"type\\\":\\\"workload\\\",\\\"version\\\":\\\"v3\\\"}],\\\"traffic\\\":[{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":4,\\\"source\\\":\\\"reviews (v2)\\\",\\\"target\\\":\\\"ratings (v1)\\\",\\\"throughput\\\":\\\"235\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":46,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v2)\\\",\\\"throughput\\\":\\\"357\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":9,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"details (v1)\\\",\\\"throughput\\\":\\\"871\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":19,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v1)\\\",\\\"throughput\\\":\\\"301\\\"},{\\\"health\\\":\\\"Failure\\\",\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":95,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":46,\\\"source\\\":\\\"productpage (v1)\\\",\\\"target\\\":\\\"reviews (v3)\\\",\\\"throughput\\\":\\\"371\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":98,\\\"source\\\":\\\"istio-ingressgateway (latest)\\\",\\\"target\\\":\\\"productpage (v1)\\\",\\\"throughput\\\":\\\"12979\\\"},{\\\"health\\\":\\\"Healthy\\\",\\\"mTLS\\\":true,\\\"protocol\\\":\\\"http\\\",\\\"responseTimeMs\\\":4,\\\"source\\\":\\\"reviews (v3)\\\",\\\"target\\\":\\\"ratings (v1)\\\",\\\"throughput\\\":\\\"256\\\"}]}\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "## Bookinfo workload traffic graph — remote cluster **west**\n\nThe graph shows workloads in the `bookinfo` namespace and their HTTP traffic:\n\n- `istio-ingressgateway` → `productpage (v1)`\n- `productpage (v1)` → `details (v1)` and `reviews (v1/v2/v3)`\n- `reviews (v2)` and `reviews (v3)` → `ratings (v1)`\n\nThe listed successful flows are healthy and use mTLS. One additional `productpage` → `reviews` edge is marked as a failure, without a version-specific target. Overall, the namespace has 6 workloads, 4 healthy and 2 not ready; the graph reports a 0% total error rate for its health summary.\n\nThis graph represents **west**, the remote mesh cluster—not Kiali’s home cluster, **east**."
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer is “west.” The model response explicitly identifies the remote mesh cluster as west, including in the title and concluding sentence, so it contains the required core information.",
+            "usage": {
+              "inputTokens": 1579,
+              "outputTokens": 68,
+              "totalTokens": 1647
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer's core information is simply the namespace name, “bookinfo.” The model response explicitly identifies the graph as covering workloads in the `bookinfo` namespace, so it contains that information. Its additional graph summary and cluster identification do not contradict the reference.",
+            "usage": {
+              "inputTokens": 1599,
+              "outputTokens": 86,
+              "totalTokens": 1685
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
@@ -1399,45 +2402,159 @@
     {
       "taskName": "List Remote Cluster Traces",
       "taskPath": "/home/runner/work/kubernetes-mcp-server/kubernetes-mcp-server/evals/tasks/kiali/multicluster/traces-west-reviews/traces-west-reviews.yaml",
-      "taskPassed": false,
-      "taskOutput": "",
-      "taskError": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}",
-      "agentExecutionError": true,
+      "taskPassed": true,
+      "taskOutput": "Found **10 recent traces** for `reviews` in the `bookinfo` namespace, from remote mesh cluster **west** (not Kiali’s home cluster).\n\nAll 10 traces report **no errors**. The slowest service in each trace was `istio-ingressgateway.istio-system`, with trace durations ranging from **12.0 to 18.3 ms** (average **15.9 ms**).",
+      "taskJudgeReason": "The reference answer contains only the term “reviews.” The model response explicitly identifies traces for the reviews service, so it includes that core information. The additional details about the number of traces, cluster, and spans do not conflict with the reference.",
       "difficulty": "medium",
       "totalRuns": 1,
       "assertionResults": {
         "toolsUsed": {
-          "passed": false,
-          "reason": "Required tool not called: server=kubernetes, tool=, pattern=.*"
+          "passed": true
         },
         "minToolCalls": {
-          "passed": false,
-          "reason": "Too few tool calls: expected \u003e= 1, got 0"
+          "passed": true
         },
         "maxToolCalls": {
           "passed": true
         }
       },
-      "allAssertionsPassed": false,
+      "allAssertionsPassed": true,
       "callHistory": {
-        "ToolCalls": null,
+        "ToolCalls": [
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:25.363896276Z",
+            "success": true,
+            "name": "kiali_list_mesh_clusters",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[{\"isHome\":false,\"name\":\"west\"},{\"isHome\":true,\"name\":\"east\"}]"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 1,
+              "outputTokens": 33,
+              "totalTokens": 34
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_mesh_clusters",
+                "arguments": {}
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          },
+          {
+            "serverName": "kubernetes",
+            "timestamp": "2026-12-15T06:34:26.086071145Z",
+            "success": true,
+            "name": "kiali_list_traces",
+            "result": {
+              "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                  "name": "kubernetes-mcp-server",
+                  "title": "kubernetes-mcp-server",
+                  "version": "03b16ca",
+                  "websiteUrl": "https://github.com/containers/kubernetes-mcp-server"
+                }
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"summary\":{\"namespace\":\"bookinfo\",\"service\":\"reviews\",\"total_found\":10,\"avg_duration_ms\":15.866500000000002},\"traces\":[{\"id\":\"12d674d3c3e731841a2530a32269d31d\",\"duration_ms\":12.597,\"spans_count\":5,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (12.6ms)\",\"has_errors\":false},{\"id\":\"f97990af9b4d05b7195cf61f61b597c6\",\"duration_ms\":15.574,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (15.6ms)\",\"has_errors\":false},{\"id\":\"bb4f2daa33c6220db325af204db5650e\",\"duration_ms\":17.749,\"spans_count\":6,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (17.7ms)\",\"has_errors\":false},{\"id\":\"e025c4bc3aeb79863227e40583b0bdc1\",\"duration_ms\":16.433,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (16.4ms)\",\"has_errors\":false},{\"id\":\"d9f31391e58f69127b4b4234c2186dea\",\"duration_ms\":16.5,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (16.5ms)\",\"has_errors\":false},{\"id\":\"fc6c7a419280d89ea7fbcb2b13c375f6\",\"duration_ms\":16.9,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (16.9ms)\",\"has_errors\":false},{\"id\":\"fc85ca8e3a5710e7f0199378c0b3863a\",\"duration_ms\":12.033,\"spans_count\":6,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (12.0ms)\",\"has_errors\":false},{\"id\":\"f691cd067ca6e4ca1303a6b38de0d5bc\",\"duration_ms\":18.291,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (18.3ms)\",\"has_errors\":false},{\"id\":\"fbdab409030a13ccfc95777d83e7d6c9\",\"duration_ms\":15.791,\"spans_count\":8,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (15.8ms)\",\"has_errors\":false},{\"id\":\"386f6d5b2a8acecc75771ba15db8e627\",\"duration_ms\":16.797,\"spans_count\":7,\"root_op\":\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\",\"slowest_service\":\"istio-ingressgateway.istio-system (16.8ms)\",\"has_errors\":false}]}"
+                }
+              ],
+              "resultType": "complete"
+            },
+            "tokens": {
+              "inputTokens": 19,
+              "outputTokens": 949,
+              "totalTokens": 968
+            },
+            "request": {
+              "Session": {},
+              "Params": {
+                "_meta": {
+                  "io.modelcontextprotocol/clientCapabilities": {
+                    "roots": {
+                      "listChanged": true
+                    }
+                  },
+                  "io.modelcontextprotocol/clientInfo": {
+                    "name": "mcpchecker-agent",
+                    "version": "1.0.0"
+                  },
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+                },
+                "name": "kiali_list_traces",
+                "arguments": {
+                  "limit": 10,
+                  "meshCluster": "west",
+                  "namespace": "bookinfo",
+                  "serviceName": "reviews"
+                }
+              },
+              "Extra": {
+                "TokenInfo": null
+              }
+            }
+          }
+        ],
         "ResourceReads": null,
         "PromptGets": null
       },
       "tokenEstimate": {
-        "inputTokens": 7187,
-        "outputTokens": 0,
-        "totalTokens": 7187,
-        "promptTokens": 0,
-        "messageTokens": 0,
+        "inputTokens": 1241,
+        "outputTokens": 286,
+        "totalTokens": 21656,
+        "promptTokens": 54,
+        "messageTokens": 87,
         "thinkingTokens": 0,
-        "toolInputTokens": 0,
-        "toolOutputTokens": 0,
+        "toolInputTokens": 20,
+        "toolOutputTokens": 1392,
         "mcpSchemaTokens": 7187,
         "promptGetInputTokens": 0,
         "promptGetOutputTokens": 0,
         "resourceInputTokens": 0,
-        "resourceOutputTokens": 0
+        "resourceOutputTokens": 0,
+        "source": "actual",
+        "actual": {
+          "inputTokens": 1241,
+          "outputTokens": 286,
+          "totalTokens": 21656
+        }
+      },
+      "judgeTokenUsage": {
+        "inputTokens": 2850,
+        "outputTokens": 144,
+        "totalTokens": 2994
       },
       "setupOutput": {
         "Steps": [],
@@ -1447,16 +2564,120 @@
       "agentOutput": {
         "Steps": [
           {
-            "type": "agent",
-            "success": false,
-            "outputs": {
-              "output": "failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
-            },
-            "error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_mesh_clusters"
+          },
+          {
+            "type": "tool_call",
+            "success": true,
+            "message": "kiali_list_traces"
+          },
+          {
+            "type": "message",
+            "success": true,
+            "message": "Found **10 recent traces** for `reviews` in the `bookinfo` namespace, from remote mesh cluster **west** (not Kiali’s home cluster).\n\nAll 10 traces report **no errors**. The slowest service in each trace was `istio-ingressgateway.istio-system`, with trace durations ranging from **12.0 to 18.3 ms** (average **15.9 ms**)."
           }
         ],
-        "Success": false,
-        "Error": "failed to run agent: failed to run LLM agent: failed to send prompt to acp session: {\"code\":-32603,\"message\":\"Internal error\",\"data\":{\"error\":\"unauthorized: Incorrect API key provided: sk-svcac***********************************************************************************************************************************************************nzAA. You can find your API key at https://platform.openai.com/account/api-keys.\"}}"
+        "Success": true,
+        "Error": "",
+        "agentDetails": {
+          "tokenEstimate": {
+            "inputTokens": 1241,
+            "outputTokens": 286,
+            "totalTokens": 21656,
+            "promptTokens": 54,
+            "messageTokens": 87,
+            "thinkingTokens": 0,
+            "toolInputTokens": 20,
+            "toolOutputTokens": 1392,
+            "mcpSchemaTokens": 7187,
+            "promptGetInputTokens": 0,
+            "promptGetOutputTokens": 0,
+            "resourceInputTokens": 0,
+            "resourceOutputTokens": 0,
+            "source": "actual",
+            "actual": {
+              "inputTokens": 1241,
+              "outputTokens": 286,
+              "totalTokens": 21656
+            }
+          },
+          "toolCalls": [
+            {
+              "title": "kiali_list_mesh_clusters",
+              "status": "completed",
+              "rawInput": {},
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+            },
+            {
+              "title": "kiali_list_traces",
+              "status": "completed",
+              "rawInput": {
+                "limit": 10,
+                "meshCluster": "west",
+                "namespace": "bookinfo",
+                "serviceName": "reviews"
+              },
+              "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":{\\\"namespace\\\":\\\"bookinfo\\\",\\\"service\\\":\\\"reviews\\\",\\\"total_found\\\":10,\\\"avg_duration_ms\\\":15.866500000000002},\\\"traces\\\":[{\\\"id\\\":\\\"12d674d3c3e731841a2530a32269d31d\\\",\\\"duration_ms\\\":12.597,\\\"spans_count\\\":5,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (12.6ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"f97990af9b4d05b7195cf61f61b597c6\\\",\\\"duration_ms\\\":15.574,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (15.6ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"bb4f2daa33c6220db325af204db5650e\\\",\\\"duration_ms\\\":17.749,\\\"spans_count\\\":6,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (17.7ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"e025c4bc3aeb79863227e40583b0bdc1\\\",\\\"duration_ms\\\":16.433,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.4ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"d9f31391e58f69127b4b4234c2186dea\\\",\\\"duration_ms\\\":16.5,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.5ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fc6c7a419280d89ea7fbcb2b13c375f6\\\",\\\"duration_ms\\\":16.9,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.9ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fc85ca8e3a5710e7f0199378c0b3863a\\\",\\\"duration_ms\\\":12.033,\\\"spans_count\\\":6,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (12.0ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"f691cd067ca6e4ca1303a6b38de0d5bc\\\",\\\"duration_ms\\\":18.291,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (18.3ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fbdab409030a13ccfc95777d83e7d6c9\\\",\\\"duration_ms\\\":15.791,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (15.8ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"386f6d5b2a8acecc75771ba15db8e627\\\",\\\"duration_ms\\\":16.797,\\\"spans_count\\\":7,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.8ms)\\\",\\\"has_errors\\\":false}]}\"}],\"resultType\":\"complete\"}"
+            }
+          ],
+          "outputSteps": [
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_mesh_clusters",
+                "status": "completed",
+                "rawInput": {},
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"[{\\\"isHome\\\":false,\\\"name\\\":\\\"west\\\"},{\\\"isHome\\\":true,\\\"name\\\":\\\"east\\\"}]\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "tool_call",
+              "toolCall": {
+                "title": "kiali_list_traces",
+                "status": "completed",
+                "rawInput": {
+                  "limit": 10,
+                  "meshCluster": "west",
+                  "namespace": "bookinfo",
+                  "serviceName": "reviews"
+                },
+                "rawOutput": "{\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"kubernetes-mcp-server\",\"title\":\"kubernetes-mcp-server\",\"version\":\"03b16ca\",\"websiteUrl\":\"https://github.com/containers/kubernetes-mcp-server\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":{\\\"namespace\\\":\\\"bookinfo\\\",\\\"service\\\":\\\"reviews\\\",\\\"total_found\\\":10,\\\"avg_duration_ms\\\":15.866500000000002},\\\"traces\\\":[{\\\"id\\\":\\\"12d674d3c3e731841a2530a32269d31d\\\",\\\"duration_ms\\\":12.597,\\\"spans_count\\\":5,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (12.6ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"f97990af9b4d05b7195cf61f61b597c6\\\",\\\"duration_ms\\\":15.574,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (15.6ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"bb4f2daa33c6220db325af204db5650e\\\",\\\"duration_ms\\\":17.749,\\\"spans_count\\\":6,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (17.7ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"e025c4bc3aeb79863227e40583b0bdc1\\\",\\\"duration_ms\\\":16.433,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.4ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"d9f31391e58f69127b4b4234c2186dea\\\",\\\"duration_ms\\\":16.5,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.5ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fc6c7a419280d89ea7fbcb2b13c375f6\\\",\\\"duration_ms\\\":16.9,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.9ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fc85ca8e3a5710e7f0199378c0b3863a\\\",\\\"duration_ms\\\":12.033,\\\"spans_count\\\":6,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (12.0ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"f691cd067ca6e4ca1303a6b38de0d5bc\\\",\\\"duration_ms\\\":18.291,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (18.3ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"fbdab409030a13ccfc95777d83e7d6c9\\\",\\\"duration_ms\\\":15.791,\\\"spans_count\\\":8,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (15.8ms)\\\",\\\"has_errors\\\":false},{\\\"id\\\":\\\"386f6d5b2a8acecc75771ba15db8e627\\\",\\\"duration_ms\\\":16.797,\\\"spans_count\\\":7,\\\"root_op\\\":\\\"istio-ingressgateway.istio-system productpage.bookinfo.svc.cluster.local:9080/productpage 200\\\",\\\"slowest_service\\\":\\\"istio-ingressgateway.istio-system (16.8ms)\\\",\\\"has_errors\\\":false}]}\"}],\"resultType\":\"complete\"}"
+              }
+            },
+            {
+              "type": "message",
+              "content": "Found **10 recent traces** for `reviews` in the `bookinfo` namespace, from remote mesh cluster **west** (not Kiali’s home cluster).\n\nAll 10 traces report **no errors**. The slowest service in each trace was `istio-ingressgateway.istio-system`, with trace durations ranging from **12.0 to 18.3 ms** (average **15.9 ms**)."
+            }
+          ]
+        }
+      },
+      "verifyOutput": {
+        "Steps": [
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer contains only the term “reviews.” The model response explicitly identifies traces for the reviews service, so it includes that core information. The additional details about the number of traces, cluster, and spans do not conflict with the reference.",
+            "usage": {
+              "inputTokens": 1434,
+              "outputTokens": 81,
+              "totalTokens": 1515
+            }
+          },
+          {
+            "type": "llmJudge",
+            "success": true,
+            "message": "The reference answer is “west.” The model response explicitly identifies the traces as being from remote mesh cluster west, so it contains the required core information.",
+            "usage": {
+              "inputTokens": 1416,
+              "outputTokens": 63,
+              "totalTokens": 1479
+            }
+          }
+        ],
+        "Success": true,
+        "Error": ""
       },
       "cleanupOutput": {
         "Steps": [],
