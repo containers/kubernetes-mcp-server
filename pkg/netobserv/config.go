@@ -143,14 +143,13 @@ func (c *Config) validate(isOpenShift bool) error {
 	if c == nil {
 		return errors.New("netobserv config is nil")
 	}
+
 	resolved := c.ResolvedURL(isOpenShift)
 	u, err := url.Parse(resolved)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return errors.New("url must be a valid URL")
 	}
-	if strings.EqualFold(u.Scheme, "https") && !c.Insecure && strings.TrimSpace(c.CertificateAuthority) == "" {
-		return errors.New("certificate_authority is required for https when insecure is false")
-	}
+
 	if caValue := strings.TrimSpace(c.CertificateAuthority); caValue != "" {
 		if _, err := os.Stat(caValue); err != nil {
 			return fmt.Errorf("certificate_authority must be a valid file path: %w", err)
@@ -163,17 +162,19 @@ func (c *Config) ValidateRequireTLS(requireTLS bool) error {
 	if !requireTLS {
 		return nil
 	}
+
 	if c == nil {
 		return errors.New("netobserv config is nil")
 	}
-	// Config is validated without a live cluster; assume non-OpenShift (HTTP synthesized URL).
-	const configLoadOpenShift = false
-	if err := config.ValidateURLRequiresTLS(c.ResolvedURL(configLoadOpenShift), "NetObserv URL"); err != nil {
+
+	if err := config.ValidateURLRequiresTLS(strings.TrimSpace(c.Url), "NetObserv URL"); err != nil {
 		return err
 	}
+
 	if c.Insecure {
 		return errors.New("require_tls is enabled but NetObserv insecure=true disables certificate verification")
 	}
+
 	return nil
 }
 

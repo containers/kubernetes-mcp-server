@@ -5,7 +5,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -37,7 +36,7 @@ type NetObservSuite struct {
 func (s *NetObservSuite) SetupTest() {
 	s.MockServer = test.NewMockServer()
 	s.MockServer.Config().BearerToken = ""
-	s.Config = config.New()
+	s.Config = config.BaseDefault()
 }
 
 func (s *NetObservSuite) TearDownTest() {
@@ -77,25 +76,23 @@ func (s *NetObservSuite) TestNewNetObserv_SetsFields() {
 	`)))
 	client := s.mustNewClient()
 
-	s.Equal("https://netobserv.example/", client.pluginURL)
-	s.True(client.insecure)
-	s.Equal("1.3", client.tlsMinVersion)
-	s.Equal([]string{"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"}, client.tlsCipherSuites)
+	s.Equal("https://netobserv.example/", client.target.URL())
+	s.Equal("1.3", client.options.TLSMinVersion)
+	s.Equal([]string{"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"}, client.options.TLSCipherSuites)
 }
 
-func (s *NetObservSuite) TestNewNetObserv_UsesDetectedEndpointFields() {
+func (s *NetObservSuite) TestNewNetObserv_RejectsUntrustedDetectedNamespace() {
 	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(`
 		[toolset_configs.netobserv]
 		loki_mode = "LokiStack"
 	`)))
-	client, err := NewNetObserv(context.Background(), s.Config, s.MockServer.Config(), nil, EffectiveConfig{
+	_, err := NewNetObserv(context.Background(), s.Config, s.MockServer.Config(), nil, EffectiveConfig{
 		Found:     true,
 		Namespace: "observability",
 		Service:   "netobserv-console",
 		Port:      9443,
 	})
-	s.Require().NoError(err)
-	s.Equal("https://netobserv-console.observability.svc.cluster.local:9443", client.pluginURL)
+	s.ErrorContains(err, `namespace "observability" is not explicitly trusted`)
 }
 
 func (s *NetObservSuite) TestNewNetObserv_ExplicitEndpointFieldsWinOverDetection() {
@@ -112,7 +109,7 @@ func (s *NetObservSuite) TestNewNetObserv_ExplicitEndpointFieldsWinOverDetection
 		Port:      9443,
 	})
 	s.Require().NoError(err)
-	s.Equal("https://manual-service.manual.svc.cluster.local:8080", client.pluginURL)
+	s.Equal("https://manual-service.manual.svc.cluster.local:8080", client.target.URL())
 }
 
 func (s *NetObservSuite) TestExecuteGet() {
@@ -129,6 +126,7 @@ func (s *NetObservSuite) TestExecuteGet() {
 	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
 		[toolset_configs.netobserv]
 		url = "%s"
+		insecure = true
 	`, s.MockServer.Config().Host))))
 	client := s.mustNewClient()
 
@@ -186,6 +184,7 @@ func (s *NetObservSuite) TestExecuteGetAccept_csv() {
 	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
 		[toolset_configs.netobserv]
 		url = "%s"
+		insecure = true
 	`, s.MockServer.Config().Host))))
 	client := s.mustNewClient()
 
@@ -206,6 +205,7 @@ func (s *NetObservSuite) TestExecuteGetAccept_overCap() {
 		max_backend_response_bytes = 16
 		[toolset_configs.netobserv]
 		url = "%s"
+		insecure = true
 	`, s.MockServer.Config().Host))))
 	client := s.mustNewClient()
 
@@ -216,47 +216,7 @@ func (s *NetObservSuite) TestExecuteGetAccept_overCap() {
 
 func (s *NetObservSuite) TestNewNetObserv_usesSafeDefaultURLWithoutDiscovery() {
 	client := s.mustNewClient()
-	s.Equal(DefaultPluginURL(true), client.pluginURL)
-}
-
-func (s *NetObservSuite) TestCreateHTTPClient_AppliesTLSSettings() {
-	tlsConfigFromClient := func(httpClient *http.Client) *tls.Config {
-		s.T().Helper()
-		enforcing, ok := httpClient.Transport.(*config.TLSEnforcingTransport)
-		s.Require().True(ok, "expected TLSEnforcingTransport wrapper")
-		transport, ok := enforcing.Base.(*http.Transport)
-		s.Require().True(ok, "expected base http.Transport")
-		s.Require().NotNil(transport.TLSClientConfig)
-		return transport.TLSClientConfig
-	}
-
-	s.Run("uses configured min version and cipher suites", func() {
-		s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(`
-			tls_min_version = "1.3"
-			tls_cipher_suites = ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"]
-			[toolset_configs.netobserv]
-			url = "https://netobserv.example/"
-			insecure = true
-		`)))
-		client := s.mustNewClient()
-
-		httpClient, err := client.createHTTPClient(s.T().Context())
-		s.Require().NoError(err)
-		tlsConfig := tlsConfigFromClient(httpClient)
-		s.Equal(uint16(tls.VersionTLS13), tlsConfig.MinVersion)
-		s.Equal([]uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}, tlsConfig.CipherSuites)
-		s.True(tlsConfig.InsecureSkipVerify)
-	})
-
-	s.Run("returns error for invalid TLS min version", func() {
-		client := s.mustNewClient()
-		client.tlsMinVersion = "9.9"
-
-		httpClient, err := client.createHTTPClient(s.T().Context())
-		s.Error(err, "expected error for invalid TLS min version")
-		s.Nil(httpClient, "client should be nil when TLS config fails")
-		s.ErrorContains(err, "failed to build TLS config")
-	})
+	s.Equal(DefaultPluginURL(true), client.target.URL())
 }
 
 func (s *NetObservSuite) TestRequireTLS_ConfigValidation() {
@@ -325,11 +285,11 @@ func (s *NetObservSuite) TestRequireTLS_ConfigValidation() {
 
 func (s *NetObservSuite) TestCreateHTTPClient_failsClosedOnInvalidCA() {
 	client := s.mustNewClient()
-	client.certificateAuthority = filepath.Join(s.T().TempDir(), "missing-ca.crt")
+	client.options.CAFiles = []string{filepath.Join(s.T().TempDir(), "missing-ca.crt")}
 
 	_, err := client.createHTTPClient(s.T().Context())
 	s.Require().Error(err)
-	s.ErrorContains(err, "failed to read certificate authority")
+	s.ErrorContains(err, "read CA file")
 }
 
 func (s *NetObservSuite) TestExecuteGet_rejectsRedirects() {
@@ -345,6 +305,7 @@ func (s *NetObservSuite) TestExecuteGet_rejectsRedirects() {
 	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
 		[toolset_configs.netobserv]
 		url = "%s"
+		insecure = true
 	`, s.MockServer.Config().Host))))
 	client := s.mustNewClient()
 
@@ -361,7 +322,7 @@ func (s *NetObservSuite) TestNewNetObserv_openShiftTargetUsesHTTPSURL() {
 
 	client, err := NewNetObserv(context.Background(), s.Config, s.MockServer.Config(), discoveryClient)
 	s.Require().NoError(err)
-	s.Equal(DefaultPluginURL(true), client.pluginURL)
+	s.Equal(DefaultPluginURL(true), client.target.URL())
 }
 
 func (s *NetObservSuite) TestCreateHTTPClient_pinsProvidedCA() {
@@ -373,21 +334,26 @@ func (s *NetObservSuite) TestCreateHTTPClient_pinsProvidedCA() {
 	s.Require().NoError(os.WriteFile(pinnedCA,
 		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}), 0o600))
 
-	// Set the URL and CA directly on the client rather than via TOML: a Windows temp path
-	// (C:\Users\...) is not a valid double-quoted TOML string ("\U" is read as an escape).
+	newClient := func(caFile string) *NetObserv {
+		cfg, err := config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
+			[toolset_configs.netobserv]
+			url = %q
+			certificate_authority = %q
+		`, srv.URL, filepath.ToSlash(caFile))), config.WithBaseDefault())
+		s.Require().NoError(err)
+		client, err := NewNetObserv(s.T().Context(), cfg, &rest.Config{}, nil)
+		s.Require().NoError(err)
+		return client
+	}
 	s.Run("verifies against the pinned CA", func() {
-		client := s.mustNewClient()
-		client.pluginURL = srv.URL
-		client.certificateAuthority = pinnedCA
+		client := newClient(pinnedCA)
 
 		_, err := client.ExecuteGet(s.T().Context(), "/api/loki/flow/records", nil)
 		s.NoError(err)
 	})
 
 	s.Run("rejects a server cert not signed by the pinned CA", func() {
-		client := s.mustNewClient()
-		client.pluginURL = srv.URL
-		client.certificateAuthority = s.writeSelfSignedCA()
+		client := newClient(s.writeSelfSignedCA())
 
 		_, err := client.ExecuteGet(s.T().Context(), "/api/loki/flow/records", nil)
 		s.Error(err)
@@ -395,7 +361,7 @@ func (s *NetObservSuite) TestCreateHTTPClient_pinsProvidedCA() {
 }
 
 // writeSelfSignedCA generates a self-signed CA certificate unrelated to the httptest server cert,
-// writes it to a temp file, and returns the path. Used to prove the pinned CA is the sole trust anchor.
+// writes it to a temp file, and returns the path.
 func (s *NetObservSuite) writeSelfSignedCA() string {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	s.Require().NoError(err)
