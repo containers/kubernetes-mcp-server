@@ -16,10 +16,10 @@ management_api_url = "https://monitoring-plugin.openshift-monitoring.svc:9443"
 ```
 
 Use `auth_mode = "kubeconfig"` to authenticate with the Kubernetes client token.
-HTTPS requires a trusted certificate and matching hostname. System CAs,
+Verified HTTPS is required regardless of the global `require_tls` setting. System CAs,
 Kubernetes REST configuration CA data/files, and the mounted OpenShift service
-CA are combined. Insecure TLS is rejected; bearer tokens are never sent over
-plaintext HTTP. HTTPS-to-HTTP redirects are rejected.
+CA are combined. HTTP and insecure TLS are rejected. Requests are bound to the
+configured origin and base path; all redirects are rejected.
 
 `read_only = true` exposes only list and preview tools. To register write tools,
 set `read_only = false`; `disable_destructive = true` additionally hides rule

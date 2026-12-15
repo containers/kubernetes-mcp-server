@@ -16,9 +16,7 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// KialiRequireTLSSuite tests Layer 2 (runtime) TLS enforcement for the Kiali toolset.
-// It uses a plain HTTP mock server and verifies that TLSEnforcingTransport blocks
-// requests when require_tls is enabled.
+// KialiRequireTLSSuite tests runtime backend policy enforcement for the Kiali toolset.
 type KialiRequireTLSSuite struct {
 	BaseMcpSuite
 	mockServer  *test.MockServer
@@ -43,7 +41,7 @@ func (s *KialiRequireTLSSuite) setupConfig(requireTLS bool) {
 	// toolset_configs requires the two-phase parsing performed by config.ReadToml,
 	// so we replace s.Cfg and restore the runtime fields the suite already set.
 	// Parse config without require_tls to bypass Layer 1 (config-time) URL validation,
-	// then enable require_tls to test Layer 2 (runtime) TLSEnforcingTransport enforcement.
+	// then enable require_tls to test runtime enforcement.
 	kubeConfig := s.Cfg.KubeConfig.Get()
 	listOutput := s.Cfg.ListOutput.Get()
 	readOnly := s.Cfg.ReadOnly.Get()
@@ -52,6 +50,7 @@ func (s *KialiRequireTLSSuite) setupConfig(requireTLS bool) {
 		enable_target_compatibility_tool_filters = false
 		[toolset_configs.kiali]
 		url = "%s"
+		insecure = true
 	`, s.toolsetName, s.mockServer.Config().Host))))
 	s.Cfg.KubeConfig.SetForTest(kubeConfig)
 	s.Cfg.ListOutput.SetForTest(listOutput)

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/prometheus/common/model"
 
@@ -17,7 +17,6 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/logs/loki"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
-	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 )
 
 const (
@@ -39,10 +38,11 @@ func labelNamesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error
 		return api.NewToolCallResult("", err), nil
 	}
 
-	client, err := getLokiClient(params)
+	client, cleanup, err := getLokiClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer cleanup()
 
 	labels, err := client.LabelNames(params.Context, start, end)
 	if err != nil {
@@ -70,10 +70,11 @@ func labelValuesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, erro
 		return api.NewToolCallResult("", err), nil
 	}
 
-	client, err := getLokiClient(params)
+	client, cleanup, err := getLokiClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer cleanup()
 
 	values, err := client.LabelValues(params.Context, label, start, end)
 	if err != nil {
@@ -118,10 +119,11 @@ func queryRangeHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error
 		limit = maxQueryLimit
 	}
 
-	client, err := getLokiClient(params)
+	client, cleanup, err := getLokiClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer cleanup()
 
 	result, err := client.QueryRange(params.Context, loki.QueryRangeInput{
 		Query:     query,
@@ -148,12 +150,17 @@ func listInstancesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 	}
 
 	output := make([]LokiInstance, 0, len(instances))
+	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
 	for _, instance := range instances {
+		url := ""
+		if target, err := policy.Resolve(instance.Reference()); err == nil {
+			url = target.URL()
+		}
 		output = append(output, LokiInstance{
 			LokiNamespace: instance.Namespace,
 			LokiName:      instance.Name,
 			Status:        instance.Status,
-			URL:           instance.GetURL(),
+			URL:           url,
 		})
 	}
 
@@ -207,32 +214,33 @@ func parseQueryTimeRange(startStr, endStr, durationStr string) (start, end time.
 	return start, end, nil
 }
 
-func getLokiClient(params api.ToolHandlerParams) (loki.Loader, error) {
+func getLokiClient(params api.ToolHandlerParams) (loki.Loader, func(), error) {
 	cfg := GetConfig(params)
+	if err := cfg.ValidateRequireTLS(params.Config.RequireTLS.Get()); err != nil {
+		return nil, nil, err
+	}
 
-	url, err := resolveLokiURL(params)
+	target, err := resolveLokiTarget(params)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	tenant := api.WrapParams(params).OptionalString("tenant", "")
-
-	tls := strings.HasPrefix(url, "https://")
-	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	httpClient, err := auth.NewClient(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), target, loki.RequestTimeout)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create round tripper: %w", err)
+		return nil, nil, err
 	}
 
-	rt = instrumentation.RoundTripper(rt, cfg.ClientMetrics, "loki")
-
-	httpClient := auth.NewHTTPClientWithoutRedirects(rt, loki.RequestTimeout)
-	return loki.NewHTTPLoader(httpClient, url, tenant, kubernetes.LiveBackendLimit(params.Config)), nil
+	instrumented := *httpClient
+	instrumented.Transport = instrumentation.RoundTripper(httpClient.Transport, cfg.ClientMetrics, "loki")
+	return loki.NewHTTPLoader(&instrumented, target.URL(), tenant, kubernetes.LiveBackendLimit(params.Config)), httpClient.CloseIdleConnections, nil
 }
 
-func resolveLokiURL(params api.ToolHandlerParams) (string, error) {
+func resolveLokiTarget(params api.ToolHandlerParams) (backend.Target, error) {
 	cfg := GetConfig(params)
-	if cfg != nil && cfg.LokiURL != "" {
-		return cfg.LokiURL, nil
+	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
+	if cfg.LokiURL != "" {
+		return policy.Resolve(&backend.URLRef{URL: cfg.LokiURL})
 	}
 
 	p := api.WrapParams(params)
@@ -241,33 +249,34 @@ func resolveLokiURL(params api.ToolHandlerParams) (string, error) {
 
 	if namespace != "" || name != "" {
 		if namespace == "" || name == "" {
-			return "", fmt.Errorf("both lokiNamespace and lokiName must be provided together")
-		}
-		if err := p.Err(); err != nil {
-			return "", err
+			return backend.Target{}, fmt.Errorf("both lokiNamespace and lokiName must be provided together")
 		}
 
-		if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
-			return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Loki queries (set allowed_namespaces or loki_url)", namespace)
+		if err := p.Err(); err != nil {
+			return backend.Target{}, err
 		}
+
+		if !backend.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
+			return backend.Target{}, fmt.Errorf("namespace %q is not in allowed_namespaces for Loki queries (set allowed_namespaces or loki_url)", namespace)
+		}
+
 		if cfg.UseRoute && cfg.Resolver == nil {
-			return "", errors.New("use_route is enabled but no Route resolver is configured")
+			return backend.Target{}, errors.New("use_route is enabled but no Route resolver is configured")
 		}
+
 		if cfg.Resolver != nil {
 			if _, ok := cfg.Resolver.(*openshift.LogsGatewayResolver); !ok {
-				return "", errors.New("set loki_url to a trusted HTTPS backend URL when using a custom resolver")
+				return backend.Target{}, errors.New("set loki_url to a trusted HTTPS backend URL when using a custom resolver")
 			}
 		}
-		instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), cfg.Resolver, namespace)
+
+		ref, err := discovery.GetGateway(params.Context, params.DynamicClient(), cfg.Resolver, namespace, name)
 		if err != nil {
-			return "", err
+			return backend.Target{}, err
 		}
-		instance, err := discovery.FindInstanceByName(instances, namespace, name)
-		if err != nil {
-			return "", err
-		}
-		return instance.GetURL(), nil
+
+		return policy.Resolve(ref)
 	}
 
-	return "", errors.New("loki URL not configured; set loki_url/--loki-url/LOKI_URL or provide lokiNamespace and lokiName")
+	return backend.Target{}, errors.New("loki URL not configured; set loki_url/--loki-url/LOKI_URL or provide lokiNamespace and lokiName")
 }

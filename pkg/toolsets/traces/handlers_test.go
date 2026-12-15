@@ -58,7 +58,7 @@ func pathMatches(actual, pattern string) bool {
 
 func handlerParams(t *testing.T, tempoURL string, args map[string]any) api.ToolHandlerParams {
 	t.Helper()
-	return newTestParams(t, &Config{TempoURL: tempoURL}, nil, args)
+	return newTestParams(t, &Config{TempoURL: tempoURL, Insecure: true}, nil, args)
 }
 
 func discoveryParams(t *testing.T, args map[string]any) api.ToolHandlerParams {
@@ -397,7 +397,7 @@ func TestHandler_MultitenantMissingTenant(t *testing.T) {
 	require.ErrorContains(t, result.Error, "tenant parameter must not be empty")
 }
 
-func TestSearchTracesHandler_DefaultAllowsDiscoveredNamespaces(t *testing.T) {
+func TestSearchTracesHandler_DefaultDeniesDiscoveredNamespaces(t *testing.T) {
 	k8sClient := newMockK8sClient(newTempoStack("custom-project", "traces", []string{"dev"}))
 	params := newTestParams(t, nil, k8sClient, map[string]any{
 		"tempoNamespace": "custom-project",
@@ -407,7 +407,8 @@ func TestSearchTracesHandler_DefaultAllowsDiscoveredNamespaces(t *testing.T) {
 
 	result, err := searchTracesHandler(params)
 	require.NoError(t, err)
-	require.ErrorContains(t, result.Error, "tenant parameter must not be empty")
+	require.ErrorContains(t, result.Error, "not in allowed_namespaces")
+	require.Empty(t, k8sClient.Actions(), "untrusted namespace must be rejected before discovery")
 }
 
 func TestSearchTracesHandler_DiscoveredRouteRequiresAllowedNamespace(t *testing.T) {

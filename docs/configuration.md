@@ -344,7 +344,7 @@ tls_cipher_suites = [
 
 When neither TOML nor env is set, both inbound and outbound default to TLS 1.2 with Go's default cipher suites.
 
-Inbound TLS is not reloadable: a SIGHUP that would change `tls_min_version` / `tls_cipher_suites` (or their env overrides) is rejected and the process exits. Outbound clients (OAuth, token exchange, well-known metadata) pick up a successfully applied reload; Kiali, NetObserv, and observability backends re-read TLS settings on each tool invocation. Observability backends verify certificates and hostnames using the combined system trust store, Kubernetes REST config CA data and CA file (when configured), and mounted service CA (when present); an unreadable or invalid CA source fails the connection. Setting an observability toolset's `insecure = true` is rejected.
+Inbound TLS is not reloadable: a SIGHUP that would change `tls_min_version` / `tls_cipher_suites` (or their env overrides) is rejected and the process exits. Outbound clients (OAuth, token exchange, well-known metadata) pick up a successfully applied reload; Kiali, NetObserv, and observability backends re-read TLS settings on each tool invocation. Observability backends verify certificates and hostnames using the combined system trust store, Kubernetes REST config CA data and CA file (when configured), and mounted service CA (when present); an unreadable or invalid CA source fails the connection. Logs, traces, and metrics require verified HTTPS by default. Their `insecure = true` setting explicitly permits HTTP or unverified HTTPS and emits a warning on requests; it is rejected when `require_tls = true`.
 
 ```bash
 # Example: Enforce TLS 1.3 minimum version (inbound + outbound)
@@ -612,7 +612,7 @@ Notes:
 
 Kubernetes RBAC on the identity this server authenticates as is the access control to rely on for Kubernetes API calls. That identity is either the client's bearer token or a server credential such as a kubeconfig user or an in-cluster ServiceAccount. Scope a server credential with a Role or ClusterRole, as described in the [Kubernetes setup guide](getting-started-kubernetes.md). That boundary still holds when a tool annotation is wrong or the same credentials are used outside this process. [Tool RBAC metadata](tool-rbac-metadata.md) tells a client which permissions a tool may need so it can prepare that RBAC. The metadata does not grant access.
 
-Non-Kubernetes backends enforce their own checks on the credential this server presents. Kiali, NetObserv, Prometheus, Loki, and Tempo receive a bearer token: the client token in passthrough mode, after token exchange when configured, otherwise the kubeconfig or in-cluster ServiceAccount token. The backend decides whether that token is allowed. Helm registry fetches use registry credentials.
+Non-Kubernetes backends enforce their own checks on the credential this server presents. Kiali and NetObserv use the selected cluster identity. For logs, traces, and metrics, `auth_mode = "header"` (the default) selects the original incoming bearer token, while `auth_mode = "kubeconfig"` selects the derived Kubernetes REST config's token or token file. This toolset setting is independent of `cluster_auth_mode`; header mode does not fall back to the cluster identity when the incoming token is absent. The backend decides whether the presented token is allowed. Helm registry fetches use registry credentials.
 
 For queries against discovered Loki and Tempo instances, set
 `allowed_namespaces` to the platform-managed namespaces that host those instances.
@@ -625,22 +625,27 @@ allowed_namespaces = ["openshift-logging"]
 allowed_namespaces = ["tracing"]
 ```
 
-Instance listing stays cluster-wide regardless of this setting. Loki and Tempo
-default to `allowed_namespaces = ["*"]` when omitted or empty. The wildcard
-allows discovery in any namespace. Backend authentication remains controlled
-by `auth_mode`; the configured bearer token is sent to the selected backend
-when available. Set `allowed_namespaces` to explicit namespace names to limit
-which discovered backends can receive queries.
+Instance listing stays cluster-wide regardless of this setting. For Loki and
+Tempo, omitted or empty `allowed_namespaces` authorizes no discovered backend.
+A standalone `["*"]` or `["**"]` explicitly trusts all namespaces and emits a
+configuration warning. Anyone controlling an eligible backend in a trusted
+namespace may receive the selected bearer token. A configured `loki_url` or
+`tempo_url` selects that explicit endpoint instead of discovery.
 
-Leave `use_route` off to query a discovered instance over Service DNS. With
+Leave `use_route` off to query a discovered instance over fully qualified Service
+DNS (`<service>.<namespace>.svc.cluster.local`). With
 `use_route = true`, discovered Loki and Tempo queries resolve an OpenShift Route
 in the instance's namespace when available, which must be allowed by
 `allowed_namespaces`. Custom resolver implementations require a trusted static
 `loki_url` or `tempo_url`. Backend URLs must point directly to the endpoint
-because Loki and Tempo requests do not follow redirects.
+because logs, traces, and metrics requests do not follow redirects.
+
+Metrics requires an explicit `prometheus_url` and, for Alertmanager tools,
+`alertmanager_url`; there is no implicit localhost endpoint.
 
 For `loki_list_instances`, `use_route` selects the endpoint URL shown when a
-Route is available. `tempo_list_instances` returns instance metadata without an
+Route is available, but the URL is populated only when backend policy authorizes
+it. Untrusted instances remain visible as metadata. `tempo_list_instances` returns instance metadata without an
 endpoint URL, so `use_route` has no practical effect on its output.
 
 `read_only`, `disable_destructive`, `toolsets`, `enabled_tools`, `disabled_tools`, `denied_resources`, `confirmation_rules`, `confirmation_fallback`, and the RBAC pre-check inside `validation_enabled` are best-effort guardrails. They narrow what an MCP client is offered or reject some calls before they are sent. They do not change the cluster permissions of the identity the server authenticates as.

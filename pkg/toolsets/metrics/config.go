@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/BurntSushi/toml"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	serverconfig "github.com/containers/kubernetes-mcp-server/pkg/config"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
@@ -28,8 +29,7 @@ type Config struct {
 	// This field is optional. Example: "https://alertmanager-main-openshift-monitoring.apps.example.com"
 	AlertmanagerURL string `toml:"alertmanager_url,omitempty"`
 
-	// Insecure is retained for configuration compatibility but rejected when a client is created.
-	// Configure a trusted CA instead of disabling certificate verification.
+	// Insecure permits HTTP and unverified HTTPS when require_tls is disabled.
 	Insecure bool `toml:"insecure,omitempty"`
 
 	// Guardrails controls which query safety checks are enabled.
@@ -56,6 +56,27 @@ type Config struct {
 }
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
+var _ serverconfig.RequireTLSValidator = (*Config)(nil)
+
+func (c *Config) ValidateRequireTLS(requireTLS bool) error {
+	if !requireTLS {
+		return nil
+	}
+
+	if c.Insecure {
+		return fmt.Errorf("insecure is not allowed when require_tls is enabled")
+	}
+
+	if err := serverconfig.ValidateURLRequiresTLS(c.PrometheusURL, "Prometheus URL"); err != nil {
+		return err
+	}
+
+	return serverconfig.ValidateURLRequiresTLS(c.AlertmanagerURL, "Alertmanager URL")
+}
+
+func (c *Config) backendPolicy(endpoint string, requireTLS bool) backend.Policy {
+	return backend.Policy{URL: endpoint, AllowInsecure: c.Insecure && !requireTLS}
+}
 
 // Validate checks that the configuration values are valid.
 func (c *Config) Validate() error {

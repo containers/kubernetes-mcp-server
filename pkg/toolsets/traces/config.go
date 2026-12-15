@@ -6,6 +6,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	serverconfig "github.com/containers/kubernetes-mcp-server/pkg/config"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
@@ -24,8 +25,7 @@ type Config struct {
 	// Valid values: "header" (default), "kubeconfig".
 	AuthMode auth.AuthMode `toml:"auth_mode,omitempty"`
 
-	// Insecure is retained for configuration compatibility but rejected when a client is created.
-	// Configure a trusted CA instead of disabling certificate verification.
+	// Insecure permits HTTP and unverified HTTPS when require_tls is disabled.
 	Insecure bool `toml:"insecure,omitempty"`
 
 	// TempoURL is the URL of the Tempo API endpoint.
@@ -33,8 +33,7 @@ type Config struct {
 	TempoURL string `toml:"tempo_url,omitempty"`
 
 	// AllowedNamespaces limits discovered queries to the named namespaces.
-	// The default, ["*"], permits discovery in any namespace. Backend authentication
-	// is still controlled by AuthMode.
+	// Empty permits no discovered queries. A standalone "*" or "**" trusts all namespaces.
 	AllowedNamespaces []string `toml:"allowed_namespaces,omitempty"`
 
 	// UseRoute controls whether to use OpenShift Routes for discovering Tempo endpoints.
@@ -55,8 +54,9 @@ type Config struct {
 }
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
+var _ serverconfig.RequireTLSValidator = (*Config)(nil)
 
-var defaultConfig = &Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
+var defaultConfig = &Config{}
 
 func (c *Config) Validate() error {
 	return c.validate()
@@ -67,19 +67,20 @@ func (c *Config) ValidateWithContext(ctx context.Context) error {
 	if err := c.validate(); err != nil {
 		return err
 	}
-	if c.TempoURL == "" {
-		toolcfg.WarnWildcardQueries(ctx, ToolsetName, c.AllowedNamespaces)
-	}
+
+	backend.WarnWildcardNamespaces(ctx, ToolsetName, c.AllowedNamespaces)
 	return nil
 }
 
 func (c *Config) validate() error {
-	if err := toolcfg.ValidateNamespaces(c.AllowedNamespaces); err != nil {
+	if err := backend.ValidateNamespaces(c.AllowedNamespaces); err != nil {
 		return err
 	}
+
 	if c.AuthMode != "" && c.AuthMode != auth.AuthModeHeader && c.AuthMode != auth.AuthModeKubeConfig {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
 	}
+
 	// Install resolver at validation time so programmatic Config{UseRoute: true}
 	// is ready before concurrent handlers run (no lazy init in getToolsetConfig).
 	c.applyUseRouteResolver()
@@ -93,6 +94,26 @@ func (c *Config) GetAuthMode() auth.AuthMode {
 	return c.AuthMode
 }
 
+func (c *Config) ValidateRequireTLS(requireTLS bool) error {
+	if !requireTLS {
+		return nil
+	}
+
+	if c.Insecure {
+		return fmt.Errorf("insecure is not allowed when require_tls is enabled")
+	}
+
+	return serverconfig.ValidateURLRequiresTLS(c.TempoURL, "Tempo URL")
+}
+
+func (c *Config) backendPolicy(requireTLS bool) backend.Policy {
+	return backend.Policy{
+		URL:               c.TempoURL,
+		AllowedNamespaces: c.AllowedNamespaces,
+		AllowInsecure:     c.Insecure && !requireTLS,
+	}
+}
+
 // applyUseRouteResolver installs the OpenShift route resolver when UseRoute is
 // set and no Resolver has been provided yet. Call only during config setup
 // (parser/Validate), not from concurrent request handlers.
@@ -104,10 +125,11 @@ func (c *Config) applyUseRouteResolver() {
 }
 
 func tempoToolsetParser(_ context.Context, primitive toml.Primitive, md toml.MetaData) (serverconfig.ExtendedConfig, error) {
-	cfg := Config{AllowedNamespaces: []string{toolcfg.AllNamespaces}}
+	cfg := Config{}
 	if err := md.PrimitiveDecode(primitive, &cfg); err != nil {
 		return nil, err
 	}
+
 	cfg.applyUseRouteResolver()
 	return &cfg, nil
 }

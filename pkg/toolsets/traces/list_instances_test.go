@@ -3,8 +3,41 @@ package traces
 import (
 	"testing"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/traces/discovery"
 	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 )
+
+type DiscoverySuite struct{ suite.Suite }
+
+func TestDiscovery(t *testing.T) { suite.Run(t, new(DiscoverySuite)) }
+
+func (s *DiscoverySuite) TestDiscoveredServiceEndpoints() {
+	client := newMockK8sClient(
+		newTempoStack("tracing", "stack", nil),
+		newTempoStack("tracing", "stack-mt", []string{"dev"}),
+		newTempoMonolithic("tracing", "mono", nil),
+		newTempoMonolithic("tracing", "mono-mt", []string{"dev"}),
+	)
+	instances, err := discovery.ListInstances(s.T().Context(), client, nil)
+	s.Require().NoError(err)
+	s.Require().Len(instances, 4)
+	expected := map[string]string{
+		"stack":    "http://tempo-stack-query-frontend.tracing.svc.cluster.local:3200",
+		"stack-mt": "https://tempo-stack-mt-gateway.tracing.svc.cluster.local:8080/api/traces/v1",
+		"mono":     "http://tempo-mono.tracing.svc.cluster.local:3200",
+		"mono-mt":  "https://tempo-mono-mt-gateway.tracing.svc.cluster.local:8080/api/traces/v1",
+	}
+	policy := backend.Policy{AllowedNamespaces: []string{"tracing"}, AllowInsecure: true}
+	for _, instance := range instances {
+		s.Run(instance.Name, func() {
+			target, err := policy.Resolve(instance.Reference())
+			s.Require().NoError(err)
+			s.Equal(expected[instance.Name], target.URL())
+		})
+	}
+}
 
 func TestListInstancesHandler_Success(t *testing.T) {
 	fakeClient := newMockK8sClient(

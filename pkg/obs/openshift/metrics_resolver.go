@@ -3,6 +3,7 @@ package openshift
 import (
 	"context"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"k8s.io/client-go/dynamic"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
@@ -17,30 +18,20 @@ type MetricsRouteResolver struct {
 
 var _ metrics.BackendResolver = (*MetricsRouteResolver)(nil)
 
-// ResolveMetricsBackend resolves the metrics backend URL from openshift-monitoring.
+// ResolveMetricsBackend identifies the metrics backend in openshift-monitoring.
 // backend "thanos" tries Thanos first then falls back to Prometheus; "prometheus" is strict.
-func (r *MetricsRouteResolver) ResolveMetricsBackend(ctx context.Context, client dynamic.Interface, backend string) (string, error) {
-	if backend == "prometheus" {
-		return r.resolveMonitoringRoute(ctx, client, PrometheusRouteName)
+func (r *MetricsRouteResolver) ResolveMetricsBackend(ctx context.Context, client dynamic.Interface, name string) (backend.Reference, error) {
+	if name == "prometheus" {
+		return r.ResolveEndpoint(ctx, client, MonitoringNamespace, PrometheusRouteName)
 	}
-	url, err := r.resolveMonitoringRoute(ctx, client, ThanosQuerierRouteName)
+	ref, err := r.ResolveEndpoint(ctx, client, MonitoringNamespace, ThanosQuerierRouteName)
 	if err == nil {
-		return url, nil
+		return ref, nil
 	}
 	klogutil.FromContext(ctx).Info("Thanos route not found, falling back to prometheus", "error", err)
-	return r.resolveMonitoringRoute(ctx, client, PrometheusRouteName)
+	return r.ResolveEndpoint(ctx, client, MonitoringNamespace, PrometheusRouteName)
 }
 
-func (r *MetricsRouteResolver) ResolveAlertmanager(ctx context.Context, client dynamic.Interface) (string, error) {
-	return r.resolveMonitoringRoute(ctx, client, AlertmanagerRouteName)
-}
-
-func (r *MetricsRouteResolver) resolveMonitoringRoute(ctx context.Context, client dynamic.Interface, routeName string) (string, error) {
-	url, err := r.ResolveEndpoint(ctx, client, MonitoringNamespace, routeName)
-	if err != nil {
-		klogutil.FromContext(ctx).Error(err, "Failed to discover route", "route", routeName)
-		return "", err
-	}
-	klogutil.FromContext(ctx).Info("Successfully discovered route", "route", routeName, "url", url)
-	return url, nil
+func (r *MetricsRouteResolver) ResolveAlertmanager(ctx context.Context, client dynamic.Interface) (backend.Reference, error) {
+	return r.ResolveEndpoint(ctx, client, MonitoringNamespace, AlertmanagerRouteName)
 }

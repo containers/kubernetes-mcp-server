@@ -1,7 +1,6 @@
 package logs
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -9,26 +8,15 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
-	logsdiscovery "github.com/containers/kubernetes-mcp-server/pkg/obs/logs/discovery"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
 )
 
 var lokiStackGVRForTests = schema.GroupVersionResource{
 	Group:    "loki.grafana.com",
 	Version:  "v1",
 	Resource: "lokistacks",
-}
-
-type mockGatewayResolver struct {
-	gatewayURL string
-}
-
-var _ logsdiscovery.GatewayResolver = (*mockGatewayResolver)(nil)
-
-func (m *mockGatewayResolver) ResolveGatewayURL(_ context.Context, _ dynamic.Interface, _, _, _ string) (string, error) {
-	return m.gatewayURL, nil
 }
 
 // TestListInstancesHandler_NoResolver verifies in-cluster service DNS:
@@ -38,14 +26,14 @@ func TestListInstancesHandler_NoResolver(t *testing.T) {
 		newLokiStack("openshift-logging", "logging-loki"),
 	)
 
-	result, err := listInstancesHandler(newTestParams(t, &Config{UseRoute: false}, fakeClient, nil))
+	result, err := listInstancesHandler(newTestParams(t, &Config{AllowedNamespaces: []string{"openshift-logging"}}, fakeClient, nil))
 	require.NoError(t, err)
 	require.NoError(t, result.Error)
 	output := result.StructuredContent.(ListInstancesOutput)
 	require.Len(t, output.Instances, 1)
 	require.Equal(t, "openshift-logging", output.Instances[0].LokiNamespace)
 	require.Equal(t, "logging-loki", output.Instances[0].LokiName)
-	require.Equal(t, "https://logging-loki-gateway-http.openshift-logging.svc:8080/api/logs/v1", output.Instances[0].URL)
+	require.Equal(t, "https://logging-loki-gateway-http.openshift-logging.svc.cluster.local:8080/api/logs/v1", output.Instances[0].URL)
 }
 
 func TestListInstancesHandler_NoResolverPassthrough(t *testing.T) {
@@ -53,32 +41,36 @@ func TestListInstancesHandler_NoResolverPassthrough(t *testing.T) {
 		newLokiStackWithMode("monitoring", "lokistack", "passthrough"),
 	)
 
-	result, err := listInstancesHandler(newTestParams(t, &Config{UseRoute: false}, fakeClient, nil))
+	result, err := listInstancesHandler(newTestParams(t, &Config{AllowedNamespaces: []string{"monitoring"}, Insecure: true}, fakeClient, nil))
 	require.NoError(t, err)
 	require.NoError(t, result.Error)
 	output := result.StructuredContent.(ListInstancesOutput)
 	require.Len(t, output.Instances, 1)
-	require.Equal(t, "http://lokistack-gateway-http.monitoring.svc:8080", output.Instances[0].URL)
+	require.Equal(t, "http://lokistack-gateway-http.monitoring.svc.cluster.local:8080", output.Instances[0].URL)
 }
 
-// TestListInstancesHandler_WithResolver verifies that when an EndpointResolver is set,
-// its ResolveGatewayURL result is used as the instance base URL.
 func TestListInstancesHandler_WithResolver(t *testing.T) {
+	route := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "route.openshift.io/v1",
+		"kind":       "Route",
+		"metadata":   map[string]any{"namespace": "openshift-logging", "name": "logging-loki"},
+		"spec":       map[string]any{"host": "logs.apps.example"},
+	}}
 	fakeClient := newMockLokiK8sClient(
 		newLokiStack("openshift-logging", "logging-loki"),
+		route,
 	)
 
-	expected := "https://logging-loki-gateway-http.openshift-logging.svc:8080/api/logs/v1"
-	resolver := &mockGatewayResolver{gatewayURL: expected}
-
-	result, err := listInstancesHandler(newTestParams(t, &Config{Resolver: resolver}, fakeClient, nil))
+	result, err := listInstancesHandler(newTestParams(t, &Config{
+		AllowedNamespaces: []string{"openshift-logging"}, Resolver: &openshift.LogsGatewayResolver{},
+	}, fakeClient, nil))
 	require.NoError(t, err)
 	require.NoError(t, result.Error)
 	output := result.StructuredContent.(ListInstancesOutput)
 	require.Len(t, output.Instances, 1)
 	require.Equal(t, "openshift-logging", output.Instances[0].LokiNamespace)
 	require.Equal(t, "logging-loki", output.Instances[0].LokiName)
-	require.Equal(t, expected, output.Instances[0].URL)
+	require.Equal(t, "https://logs.apps.example/api/logs/v1", output.Instances[0].URL)
 }
 
 func newLokiStack(namespace, name string) *unstructured.Unstructured {
@@ -114,6 +106,7 @@ func newMockLokiK8sClient(objects ...runtime.Object) *dynamicfake.FakeDynamicCli
 	scheme := runtime.NewScheme()
 	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(scheme, map[schema.GroupVersionResource]string{
 		lokiStackGVRForTests: "LokiStackList",
+		openshift.RouteGVR:   "RouteList",
 	}, objects...)
 }
 
@@ -133,6 +126,13 @@ func TestLokiDiscoveryAndQueryNamespaces(t *testing.T) {
 		require.Len(t, instances, 2)
 		require.Len(t, k8sClient.Actions(), 1)
 		require.Empty(t, k8sClient.Actions()[0].GetNamespace())
+		for _, instance := range instances {
+			if instance.LokiNamespace == "platform-logs" {
+				require.NotEmpty(t, instance.URL)
+			} else {
+				require.Empty(t, instance.URL)
+			}
+		}
 	})
 
 	t.Run("query rejects a namespace outside the allowlist", func(t *testing.T) {
@@ -146,15 +146,14 @@ func TestLokiDiscoveryAndQueryNamespaces(t *testing.T) {
 		require.Empty(t, k8sClient.Actions())
 	})
 
-	t.Run("query without an allowlist looks up the instance in the requested namespace", func(t *testing.T) {
+	t.Run("query without an allowlist denies discovery", func(t *testing.T) {
 		k8sClient.ClearActions()
 		result, err := labelNamesHandler(newTestParams(t, nil, k8sClient, map[string]any{
 			"lokiNamespace": "custom-project",
 			"lokiName":      "logs",
 		}))
 		require.NoError(t, err)
-		require.ErrorContains(t, result.Error, "not found")
-		require.Len(t, k8sClient.Actions(), 1)
-		require.Equal(t, "custom-project", k8sClient.Actions()[0].GetNamespace())
+		require.ErrorContains(t, result.Error, "not in allowed_namespaces")
+		require.Empty(t, k8sClient.Actions())
 	})
 }

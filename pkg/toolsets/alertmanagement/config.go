@@ -31,6 +31,14 @@ type Config struct {
 }
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
+var _ serverconfig.RequireTLSValidator = (*Config)(nil)
+
+func (c *Config) ValidateRequireTLS(requireTLS bool) error {
+	if !requireTLS {
+		return nil
+	}
+	return serverconfig.ValidateURLRequiresTLS(c.ManagementAPIURL, "alert management API URL")
+}
 
 var DefaultConfig = &Config{}
 

@@ -14,6 +14,18 @@ Build, test, and lint commands are in the `Makefile`.
 
 ## Feature development
 
+### Non-Kubernetes backend connections
+
+Every connection to a backend other than the Kubernetes API server **MUST use
+`pkg/backend`**, including connections made through third-party SDKs and requests
+without credentials.
+
+- Represent configured or discovered destinations with backend references and authorize them through `backend.Policy.Resolve`.
+- Create the destination-bound HTTP client with `backend.NewClient`, passing the bearer token already selected by the integration's auth flow.
+- Pass that client (or its guarded transport) and `target.URL()` to backend loaders and SDKs. Do not let them create a separate transport or attach credentials independently.
+- Keep destination authorization, TLS enforcement, credential attachment, and redirect protection in `pkg/backend`; do not implement parallel connection paths in individual integrations.
+- Close idle connections when retiring the client.
+
 ### Logging
 
 When adding log lines, always use a contextual logger (`klogutil.FromContext(ctx)` from `pkg/klogutil`). If necessary, add a `ctx` parameter to the function, and wire

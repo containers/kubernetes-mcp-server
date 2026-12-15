@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/google/jsonschema-go/jsonschema"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -16,7 +17,6 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/instrumentation"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
-	"github.com/containers/kubernetes-mcp-server/pkg/obs/toolcfg"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/traces/discovery"
 	tempoclient "github.com/containers/kubernetes-mcp-server/pkg/obs/traces/tempo"
 )
@@ -51,30 +51,38 @@ func hasTempoStackCRD(p api.ClusterInspector) api.TargetCompatibilityFilter {
 // getTempoClient returns a Tempo client based on the config and tempoNamespace, tempoName and tenant parameters.
 // When a static TempoURL is configured, it is used directly without discovery.
 // Otherwise, the Tempo instance is resolved via Kubernetes discovery using the provided parameters.
-func getTempoClient(params api.ToolHandlerParams) (tempoclient.Loader, error) {
+func getTempoClient(params api.ToolHandlerParams) (tempoclient.Loader, func(), error) {
 	cfg := getToolsetConfig(params)
-
-	url, err := resolveTempoURL(params)
-	if err != nil {
-		return nil, err
+	if err := cfg.ValidateRequireTLS(params.Config.RequireTLS.Get()); err != nil {
+		return nil, nil, err
 	}
 
-	tls := strings.HasPrefix(url, "https://")
-	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), tls, cfg.Insecure)
+	target, tenant, err := resolveTempoTarget(params)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create round tripper: %w", err)
+		return nil, nil, err
 	}
 
-	rt = instrumentation.RoundTripper(rt, cfg.ClientMetrics, "tempo")
+	httpClient, err := auth.NewClient(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), target, tempoclient.RequestTimeout)
+	if err != nil {
+		return nil, nil, err
+	}
 
-	httpClient := auth.NewHTTPClientWithoutRedirects(rt, tempoclient.RequestTimeout)
-	return tempoclient.NewTempoLoader(httpClient, url, kubernetes.LiveBackendLimit(params.Config)), nil
+	instrumented := *httpClient
+	instrumented.Transport = instrumentation.RoundTripper(httpClient.Transport, cfg.ClientMetrics, "tempo")
+	endpoint := target.URL()
+	if tenant != "" {
+		endpoint += "/" + url.PathEscape(tenant) + "/tempo"
+	}
+	return tempoclient.NewTempoLoader(&instrumented, endpoint, kubernetes.LiveBackendLimit(params.Config)), httpClient.CloseIdleConnections, nil
 }
 
-func resolveTempoURL(params api.ToolHandlerParams) (string, error) {
+// resolveTempoTarget authorizes the backend and returns the validated gateway tenant, if any.
+func resolveTempoTarget(params api.ToolHandlerParams) (backend.Target, string, error) {
 	cfg := getToolsetConfig(params)
-	if cfg != nil && cfg.TempoURL != "" {
-		return cfg.TempoURL, nil
+	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
+	if cfg.TempoURL != "" {
+		target, err := policy.Resolve(&backend.URLRef{URL: cfg.TempoURL})
+		return target, "", err
 	}
 
 	p := api.WrapParams(params)
@@ -82,50 +90,73 @@ func resolveTempoURL(params api.ToolHandlerParams) (string, error) {
 	name := p.RequiredString("tempoName")
 	tenant := p.OptionalString("tenant", "")
 	if namespace == "" && name == "" {
-		return "", fmt.Errorf("tempo URL not configured; set tempo_url/--traces.tempo-url/TEMPO_URL or provide tempoNamespace and tempoName")
-	}
-	if err := p.Err(); err != nil {
-		return "", err
-	}
-	if namespace == "" {
-		return "", errors.New("tempoNamespace parameter must not be empty")
-	}
-	if name == "" {
-		return "", errors.New("tempoName parameter must not be empty")
+		return backend.Target{}, "", fmt.Errorf("tempo URL not configured; set tempo_url/--traces.tempo-url/TEMPO_URL or provide tempoNamespace and tempoName")
 	}
 
-	if !toolcfg.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
-		return "", fmt.Errorf("namespace %q is not in allowed_namespaces for Tempo queries (set allowed_namespaces or tempo_url)", namespace)
+	if err := p.Err(); err != nil {
+		return backend.Target{}, "", err
 	}
+
+	if namespace == "" {
+		return backend.Target{}, "", errors.New("tempoNamespace parameter must not be empty")
+	}
+
+	if name == "" {
+		return backend.Target{}, "", errors.New("tempoName parameter must not be empty")
+	}
+
+	instance, err := discoverTempoInstance(params, cfg, namespace, name)
+	if err != nil {
+		return backend.Target{}, "", err
+	}
+
+	tenant, err = validateTempoTenant(instance, tenant)
+	if err != nil {
+		return backend.Target{}, "", err
+	}
+
+	target, err := policy.Resolve(instance.Reference())
+	return target, tenant, err
+}
+
+func discoverTempoInstance(params api.ToolHandlerParams, cfg *Config, namespace, name string) (discovery.TempoInstance, error) {
+	if !backend.AllowsAllNamespaces(cfg.AllowedNamespaces) && !slices.Contains(cfg.AllowedNamespaces, namespace) {
+		return discovery.TempoInstance{}, fmt.Errorf("namespace %q is not in allowed_namespaces for Tempo queries (set allowed_namespaces or tempo_url)", namespace)
+	}
+
 	if cfg.UseRoute && cfg.Resolver == nil {
-		return "", errors.New("use_route is enabled but no Route resolver is configured")
+		return discovery.TempoInstance{}, errors.New("use_route is enabled but no Route resolver is configured")
 	}
+
 	if cfg.Resolver != nil {
 		if _, ok := cfg.Resolver.(*openshift.RouteClient); !ok {
-			return "", errors.New("set tempo_url to a trusted HTTPS backend URL when using a custom resolver")
+			return discovery.TempoInstance{}, errors.New("set tempo_url to a trusted HTTPS backend URL when using a custom resolver")
 		}
 	}
+
 	instances, err := discovery.ListInstancesInNamespace(params.Context, params.DynamicClient(), cfg.Resolver, namespace)
 	if err != nil {
-		return "", err
+		return discovery.TempoInstance{}, err
 	}
 
 	// Make sure this Tempo instance exists in cluster. Otherwise, an attacker could potentially trick the MCP tool to connect to non-Tempo services.
-	instance, err := findInstanceByName(instances, namespace, name)
-	if err != nil {
-		return "", err
+	return findInstanceByName(instances, namespace, name)
+}
+
+func validateTempoTenant(instance discovery.TempoInstance, tenant string) (string, error) {
+	if !instance.Multitenancy {
+		return "", nil
 	}
 
-	if instance.Multitenancy {
-		if tenant == "" {
-			return "", errors.New("tenant parameter must not be empty for multi-tenant instance")
-		}
-		if !slices.Contains(instance.Tenants, tenant) {
-			return "", fmt.Errorf("tenant '%s' does not exist for instance '%s' in namespace '%s'", tenant, name, namespace)
-		}
+	if tenant == "" {
+		return "", errors.New("tenant parameter must not be empty for multi-tenant instance")
 	}
 
-	return instance.GetURL(tenant), nil
+	if !slices.Contains(instance.Tenants, tenant) {
+		return "", fmt.Errorf("tenant '%s' does not exist for instance '%s' in namespace '%s'", tenant, instance.Name, instance.Namespace)
+	}
+
+	return tenant, nil
 }
 
 func findInstanceByName(instances []discovery.TempoInstance, namespace, name string) (discovery.TempoInstance, error) {

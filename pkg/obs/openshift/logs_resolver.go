@@ -7,6 +7,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/dynamic"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	logsdiscovery "github.com/containers/kubernetes-mcp-server/pkg/obs/logs/discovery"
 )
@@ -18,7 +19,7 @@ type LogsGatewayResolver struct {
 
 var _ logsdiscovery.GatewayResolver = (*LogsGatewayResolver)(nil)
 
-// ResolveGatewayURL resolves the complete base URL for a LokiStack gateway.
+// ResolveGateway discovers a LokiStack gateway reference.
 //
 // Resolution order:
 //  1. Route named stackName
@@ -27,25 +28,25 @@ var _ logsdiscovery.GatewayResolver = (*LogsGatewayResolver)(nil)
 //  4. HTTPS service DNS when tenantsMode has the OpenShift prefix
 //  5. HTTP service DNS otherwise
 //
-// The returned URL includes /api/logs/v1 when a route or OpenShift tenants mode is active.
-func (r *LogsGatewayResolver) ResolveGatewayURL(ctx context.Context, client dynamic.Interface, namespace, stackName, tenantsMode string) (string, error) {
+// The reference includes /api/logs/v1 when a route or OpenShift tenants mode is active.
+func (r *LogsGatewayResolver) ResolveGateway(ctx context.Context, client dynamic.Interface, namespace, stackName, tenantsMode string) (backend.Reference, error) {
 	gatewaySvcName := fmt.Sprintf("%s-gateway-http", stackName)
 
 	for _, routeName := range []string{stackName, gatewaySvcName} {
 		host, err := r.GetRouteHost(ctx, client, namespace, routeName)
 		if err == nil {
-			return fmt.Sprintf("https://%s/api/logs/v1", host), nil
+			return &backend.RouteRef{Namespace: namespace, Host: host, BasePath: "/api/logs/v1"}, nil
 		}
 		if !apierrors.IsNotFound(err) {
-			return "", fmt.Errorf("failed to look up route %s/%s: %w", namespace, routeName, err)
+			return nil, fmt.Errorf("failed to look up route %s/%s: %w", namespace, routeName, err)
 		}
 	}
 
 	if host, err := r.FindRouteByTargetService(ctx, client, namespace, gatewaySvcName); err == nil {
-		return fmt.Sprintf("https://%s/api/logs/v1", host), nil
+		return &backend.RouteRef{Namespace: namespace, Host: host, BasePath: "/api/logs/v1"}, nil
 	} else {
 		klogutil.FromContext(ctx).V(4).Info("No route found by target service, falling back to service DNS", "namespace", namespace, "service", gatewaySvcName, "error", err)
 	}
 
-	return logsdiscovery.ServiceDNSGatewayURL(namespace, stackName, tenantsMode), nil
+	return logsdiscovery.GatewayService(namespace, stackName, tenantsMode), nil
 }
