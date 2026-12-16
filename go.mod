@@ -11,7 +11,7 @@ require (
 	github.com/go-logr/logr v1.4.4
 	github.com/go-openapi/runtime v0.33.6
 	github.com/go-openapi/strfmt v0.27.5
-	github.com/google/gnostic-models v0.7.1
+	github.com/google/gnostic-models v0.7.2
 	github.com/google/jsonschema-go v0.4.3
 	github.com/google/uuid v1.6.0
 	github.com/korrel8r/korrel8r/pkg/api v0.13.8
