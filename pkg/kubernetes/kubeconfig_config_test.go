@@ -20,7 +20,7 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 		cfg := &KubeConfigProviderConfig{
 			TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 			Targets: map[string]KubeConfigTargetConfig{
-				"spoke": {TokenURL: "https://idp.example.com/token", Audience: "spoke-cluster"},
+				"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://idp.example.com/token", Audience: "spoke-cluster"}},
 			},
 		}
 		s.NoError(cfg.Validate())
@@ -35,13 +35,13 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 		s.Error(cfg.Validate())
 	})
 
-	s.Run("requires token_exchange_strategy when targets are configured", func() {
+	s.Run("requires token_exchange_strategy when token exchange is configured", func() {
 		cfg := &KubeConfigProviderConfig{Targets: map[string]KubeConfigTargetConfig{
-			"spoke": {TokenURL: "https://idp.example.com/token"},
+			"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://idp.example.com/token"}},
 		}}
 		err := cfg.Validate()
 		s.Require().Error(err)
-		s.Contains(err.Error(), "token_exchange_strategy is required when targets are configured")
+		s.Contains(err.Error(), "token_exchange_strategy is required when token exchange is configured")
 	})
 
 	s.Run("rejects token_exchange_strategy without targets", func() {
@@ -55,7 +55,7 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 		cfg := &KubeConfigProviderConfig{
 			TokenExchangeStrategy: "nonexistent",
 			Targets: map[string]KubeConfigTargetConfig{
-				"spoke": {TokenURL: "https://idp.example.com/token"},
+				"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://idp.example.com/token"}},
 			},
 		}
 		err := cfg.Validate()
@@ -63,11 +63,11 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 		s.Contains(err.Error(), `invalid token_exchange_strategy "nonexistent"`)
 	})
 
-	s.Run("requires token_url on every target", func() {
+	s.Run("requires token_url when token exchange is configured", func() {
 		cfg := &KubeConfigProviderConfig{
 			TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 			Targets: map[string]KubeConfigTargetConfig{
-				"spoke": {Audience: "spoke"},
+				"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{Audience: "spoke"}},
 			},
 		}
 		err := cfg.Validate()
@@ -81,7 +81,7 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 			cfg := &KubeConfigProviderConfig{
 				TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 				Targets: map[string]KubeConfigTargetConfig{
-					"spoke": {TokenURL: tokenURL},
+					"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: tokenURL}},
 				},
 			}
 			s.Error(cfg.Validate(), tokenURL)
@@ -93,7 +93,7 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 			cfg := &KubeConfigProviderConfig{
 				TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 				Targets: map[string]KubeConfigTargetConfig{
-					"spoke": {TokenURL: tokenURL},
+					"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: tokenURL}},
 				},
 			}
 			s.NoError(cfg.Validate(), tokenURL)
@@ -104,9 +104,9 @@ func (s *KubeConfigProviderConfigSuite) TestValidate() {
 		cfg := &KubeConfigProviderConfig{
 			TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 			Targets: map[string]KubeConfigTargetConfig{
-				"good":  {TokenURL: "https://idp.example.com/token"},
-				"bad-1": {Audience: "no token url"},
-				"bad-2": {TokenURL: "https://"},
+				"good":  {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://idp.example.com/token"}},
+				"bad-1": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{Audience: "no token url"}},
+				"bad-2": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://"}},
 			},
 		}
 		err := cfg.Validate()
@@ -122,7 +122,7 @@ func (s *KubeConfigProviderConfigSuite) TestValidateClientAuth() {
 		return (&KubeConfigProviderConfig{
 			TokenExchangeStrategy: tokenexchange.StrategyRFC8693,
 			Targets: map[string]KubeConfigTargetConfig{
-				"spoke": {TokenURL: "https://idp.example.com/token", ClientAuth: auth},
+				"spoke": {KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{TokenURL: "https://idp.example.com/token", ClientAuth: auth}},
 			},
 		}).Validate()
 	}
@@ -210,17 +210,19 @@ func (s *KubeConfigProviderConfigSuite) TestLoadFromTOML() {
 		s.Require().True(ok, "quoted dotted context name must map to one target")
 		s.Equal(tokenexchange.StrategyRFC8693, pc.TokenExchangeStrategy)
 		s.Equal(KubeConfigTargetConfig{
-			TokenURL:             "https://idp.example.com/token",
-			Audience:             "spoke",
-			Scopes:               []string{"mcp:spoke"},
-			SubjectTokenType:     "urn:ietf:params:oauth:token-type:id_token",
-			RequestedTokenType:   "urn:ietf:params:oauth:token-type:access_token",
-			SubjectIssuer:        "external",
-			CertificateAuthority: "/etc/spoke-ca.crt",
-			ClientAuth: KubeConfigTargetClientAuth{
-				Method:       "client_secret_post",
-				ClientID:     "spoke-client",
-				ClientSecret: "spoke-secret",
+			KubeConfigTargetTokenExchangeConfig: &KubeConfigTargetTokenExchangeConfig{
+				TokenURL:             "https://idp.example.com/token",
+				Audience:             "spoke",
+				Scopes:               []string{"mcp:spoke"},
+				SubjectTokenType:     "urn:ietf:params:oauth:token-type:id_token",
+				RequestedTokenType:   "urn:ietf:params:oauth:token-type:access_token",
+				SubjectIssuer:        "external",
+				CertificateAuthority: "/etc/spoke-ca.crt",
+				ClientAuth: KubeConfigTargetClientAuth{
+					Method:       "client_secret_post",
+					ClientID:     "spoke-client",
+					ClientSecret: "spoke-secret",
+				},
 			},
 		}, target)
 	})
@@ -273,7 +275,7 @@ func (s *KubeConfigProviderConfigSuite) TestLoadFromTOML() {
 			token_url = "https://idp.example.com/token"
 		`), "")
 		s.Require().Error(err)
-		s.Contains(err.Error(), "token_exchange_strategy is required when targets are configured")
+		s.Contains(err.Error(), "token_exchange_strategy is required when token exchange is configured")
 	})
 }
 

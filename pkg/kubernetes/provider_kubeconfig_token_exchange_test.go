@@ -62,6 +62,19 @@ func targetExchangeTOML(extra ...string) string {
 }
 
 func (s *KubeConfigProviderTokenExchangeSuite) TestResolution() {
+	s.Run("domain-only target does not configure token exchange", func() {
+		p, cfg := s.newProvider(`
+			[cluster_provider_configs.kubeconfig.targets.spoke]
+			cluster_domain = "cluster.example"
+		`)
+		s.NoError(cfg.ValidateClusterAuthMode())
+		s.Nil(p.GetTokenExchangeConfig("spoke"))
+		s.Nil(p.GetTokenExchangeConfig(""))
+		pc, ok := cfg.GetProviderConfig(config.ClusterProviderKubeConfig)
+		s.Require().True(ok)
+		s.Equal("cluster.example", pc.GetTargetDomain("spoke"))
+	})
+
 	s.Run("target not configured returns nil", func() {
 		p, _ := s.newProvider(targetExchangeTOML())
 		s.Nil(p.GetTokenExchangeConfig("other"))
@@ -153,6 +166,15 @@ func (s *KubeConfigProviderTokenExchangeSuite) TestStartupValidation() {
 		s.Require().Error(err)
 		s.Contains(err.Error(), `target "spoke-typo": no matching context in the kubeconfig`)
 		s.Contains(err.Error(), "available contexts: spoke")
+	})
+
+	s.Run("domain-only target must match a kubeconfig context", func() {
+		err := newProviderErr(`
+			[cluster_provider_configs.kubeconfig.targets."spoke-typo"]
+			cluster_domain = "cluster.example"
+		`)
+		s.Require().Error(err)
+		s.Contains(err.Error(), `target "spoke-typo": no matching context in the kubeconfig`)
 	})
 
 	s.Run("reports every failing target", func() {

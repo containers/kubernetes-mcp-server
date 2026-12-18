@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -214,7 +213,7 @@ func (s *Suite) TestAllHandlersAgainstREST() {
 		"/console":            `{"view":"k8s:Pod:pod"}`,
 		"/console/events":     ``,
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, korrel8rapi.BasePath)
 		body, ok := responses[path]
 		if !ok {
@@ -240,7 +239,7 @@ func (s *Suite) TestAllHandlersAgainstREST() {
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			result, err := s.tool(tc.name).Handler(s.params(server.URL, "alice", tc.args))
+			result, err := s.tool(tc.name).Handler(s.tlsParams(server, "alice", tc.args))
 			s.Require().NoError(err)
 			s.Require().NoError(result.Error)
 			if tc.structured {
@@ -256,7 +255,7 @@ func (s *Suite) TestAllHandlersAgainstREST() {
 // Help documentation can name other tools and must be prefixed.
 // Object data from other tools is never rewritten.
 func (s *Suite) TestHelpToolReferencesArePrefixed() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch strings.TrimPrefix(r.URL.Path, korrel8rapi.BasePath) {
 		case "/help/k8s":
 			_, _ = w.Write([]byte(`{"documentation":"Use 'get_objects' after 'help'."}`))
@@ -265,7 +264,7 @@ func (s *Suite) TestHelpToolReferencesArePrefixed() {
 		}
 	}))
 	defer server.Close()
-	result, err := s.tool(upstream.Help).Handler(s.params(server.URL, "alice", map[string]any{"domain": "k8s"}))
+	result, err := s.tool(upstream.Help).Handler(s.tlsParams(server, "alice", map[string]any{"domain": "k8s"}))
 	s.Require().NoError(err)
 	s.Require().NoError(result.Error)
 	documentation := result.StructuredContent.(*upstream.HelpResult).Documentation
@@ -274,26 +273,26 @@ func (s *Suite) TestHelpToolReferencesArePrefixed() {
 	s.Require().NoError(json.Unmarshal([]byte(result.ContentBlocks[0].Text()), &text))
 	s.Equal(documentation, text.Documentation)
 	// Data from other tools is passed through verbatim.
-	result, err = s.tool(upstream.GetObjects).Handler(s.params(server.URL, "alice", map[string]any{"query": "k8s:Pod:pod"}))
+	result, err = s.tool(upstream.GetObjects).Handler(s.tlsParams(server, "alice", map[string]any{"query": "k8s:Pod:pod"}))
 	s.Require().NoError(err)
 	s.Require().NoError(result.Error)
 	s.Contains(result.ContentBlocks[0].Text(), "use 'get_objects' literally")
 }
 
 func (s *Suite) TestInvalidArguments() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.T().Error("invalid arguments must not reach the backend")
 	}))
 	defer server.Close()
 	for _, args := range []map[string]any{{}, {"query": 42}} {
-		result, err := s.tool(upstream.GetObjects).Handler(s.params(server.URL, "alice", args))
+		result, err := s.tool(upstream.GetObjects).Handler(s.tlsParams(server, "alice", args))
 		s.Require().NoError(err)
 		s.Error(result.Error)
 	}
 }
 
 func (s *Suite) TestToolsDoNotProbeDomains() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != korrel8rapi.BasePath+"/help/k8s" {
 			s.T().Errorf("unexpected request to %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -302,14 +301,14 @@ func (s *Suite) TestToolsDoNotProbeDomains() {
 		_, _ = w.Write([]byte(`{"documentation":"query syntax"}`))
 	}))
 	defer server.Close()
-	result, err := s.tool(upstream.Help).Handler(s.params(server.URL, "alice", map[string]any{"domain": "k8s"}))
+	result, err := s.tool(upstream.Help).Handler(s.tlsParams(server, "alice", map[string]any{"domain": "k8s"}))
 	s.Require().NoError(err)
 	s.Require().NoError(result.Error)
 	s.Contains(result.ContentBlocks[0].Text(), "query syntax")
 }
 
 func (s *Suite) TestTrailingSlashEndpoint() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != korrel8rapi.BasePath+"/domains" {
 			http.Error(w, "unexpected path: "+r.URL.Path, http.StatusNotFound)
 			return
@@ -320,7 +319,9 @@ func (s *Suite) TestTrailingSlashEndpoint() {
 
 	for _, suffix := range []string{"/", "///"} {
 		s.Run(suffix, func() {
-			result, err := s.tool(upstream.ListDomains).Handler(s.params(server.URL+suffix, "alice", nil))
+			params := s.params(server.URL+suffix, "alice", nil)
+			params.KubernetesClient = trust(server)
+			result, err := s.tool(upstream.ListDomains).Handler(params)
 			s.Require().NoError(err)
 			s.Require().NoError(result.Error)
 			s.Contains(result.ContentBlocks[0].Text(), `"k8s"`)
@@ -332,7 +333,7 @@ func (s *Suite) TestTrailingSlashEndpoint() {
 // must take precedence even for responses larger than that default.
 func (s *Suite) TestHigherBackendResponseLimit() {
 	body := `{"documentation":"` + strings.Repeat("x", 9<<20) + `"}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/prefix"+korrel8rapi.BasePath+"/help/k8s" {
 			http.NotFound(w, r)
 			return
@@ -353,6 +354,7 @@ func (s *Suite) TestHigherBackendResponseLimit() {
 	} {
 		s.Run(tc.name, func() {
 			params := s.params(tc.url, "alice", map[string]any{"domain": "k8s"})
+			params.KubernetesClient = trust(server)
 			params.Config.MaxBackendResponseBytes.SetForTest(tc.limit)
 			result, err := s.tool(upstream.Help).Handler(params)
 			s.Require().NoError(err)
@@ -405,30 +407,14 @@ func (s *Suite) tlsParams(server *httptest.Server, token string, args map[string
 	return params
 }
 
-// Bearer tokens are never sent to a plain HTTP endpoint, in either auth mode.
-func (s *Suite) TestNoCredentialsOverHTTP() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if auth := r.Header.Get("Authorization"); auth != "" {
-			s.T().Errorf("credentials sent over HTTP: %q", auth)
-		}
-		_, _ = w.Write([]byte(`[{"name":"k8s"}]`))
-	}))
-	defer server.Close()
-	s.Run("header", func() {
-		result, err := s.tool(upstream.ListDomains).Handler(s.params(server.URL, "alice", nil))
-		s.Require().NoError(err)
-		s.Require().NoError(result.Error)
-	})
-	s.Run("kubeconfig", func() {
-		params := s.params(server.URL, "alice", nil)
-		cfg, err := config.ReadToml(s.T().Context(), fmt.Appendf(nil, "[toolset_configs.\"observability/korrel8r\"]\nurl = %q\nauth_mode = \"kubeconfig\"\n", server.URL), config.WithBaseDefault())
-		s.Require().NoError(err)
-		params.Config = cfg
-		params.KubernetesClient = &trustedKube{token: "cluster-token"}
-		result, err := s.tool(upstream.ListDomains).Handler(params)
-		s.Require().NoError(err)
-		s.Require().NoError(result.Error)
-	})
+func (s *Suite) TestHTTPConfigRejected() {
+	for _, mode := range []string{"header", "kubeconfig"} {
+		s.Run(mode, func() {
+			_, err := config.ReadToml(s.T().Context(), fmt.Appendf(nil,
+				"[toolset_configs.\"observability/korrel8r\"]\nurl = \"http://example.com\"\nauth_mode = %q\n", mode), config.WithBaseDefault())
+			s.ErrorContains(err, "HTTP backend requires insecure transport permission")
+		})
+	}
 }
 
 // A redirect to another origin must not carry the caller's token, even though
@@ -449,7 +435,7 @@ func (s *Suite) TestNoCredentialsOnCrossOriginRedirect() {
 	// Both test servers share one certificate, so only the origin check stops the request.
 	result, err := s.tool(upstream.GetConsole).Handler(s.tlsParams(server, "alice", nil))
 	s.Require().NoError(err)
-	s.ErrorContains(result.Error, "refusing to send credentials")
+	s.ErrorContains(result.Error, "redirects are not allowed")
 	s.False(leaked.Load(), "token sent to a redirected origin")
 }
 
@@ -465,12 +451,11 @@ func (s *Suite) TestNoHTTPSToHTTPRedirect() {
 	defer server.Close()
 	result, err := s.tool(upstream.GetConsole).Handler(s.tlsParams(server, "alice", nil))
 	s.Require().NoError(err)
-	s.ErrorContains(result.Error, "HTTPS-to-HTTP")
+	s.ErrorContains(result.Error, "redirects are not allowed")
 	s.False(contacted.Load(), "redirect to HTTP was followed")
 }
 
-// Redirects within the configured origin keep the caller's token.
-func (s *Suite) TestSameOriginRedirectKeepsCredentials() {
+func (s *Suite) TestSameOriginRedirectRejected() {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/moved" {
 			http.Redirect(w, r, "/moved", http.StatusFound)
@@ -481,20 +466,16 @@ func (s *Suite) TestSameOriginRedirectKeepsCredentials() {
 	defer server.Close()
 	result, err := s.tool(upstream.GetConsole).Handler(s.tlsParams(server, "alice", nil))
 	s.Require().NoError(err)
-	s.Require().NoError(result.Error)
-	s.Contains(result.ContentBlocks[0].Text(), `"alice"`)
+	s.ErrorContains(result.Error, "redirects are not allowed")
 }
 
 func (s *Suite) TestRequireTLSBlocksHTTP() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.T().Error("HTTP backend should not be contacted when require_tls is enabled")
-	}))
-	defer server.Close()
-	params := s.params(server.URL, "alice", nil)
-	params.Config.RequireTLS.SetForTest(true)
-	result, err := s.tool(upstream.ListDomains).Handler(params)
-	s.Require().NoError(err)
-	s.ErrorContains(result.Error, "require_tls")
+	_, err := config.ReadToml(s.T().Context(), []byte(`
+		require_tls = true
+		[toolset_configs."observability/korrel8r"]
+		url = "http://example.com"
+	`), config.WithBaseDefault())
+	s.Error(err)
 }
 
 // The scheme decides whether the transport is TLS, so it must be read from the
@@ -516,7 +497,7 @@ func (s *Suite) TestRequireTLSAcceptsUppercaseScheme() {
 // A slow backend must be bounded by the configured timeout, not the 30s default.
 func (s *Suite) TestConfiguredTimeout() {
 	release := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-release:
 		case <-r.Context().Done():
@@ -526,7 +507,7 @@ func (s *Suite) TestConfiguredTimeout() {
 	cfg, err := config.ReadToml(s.T().Context(), fmt.Appendf(nil,
 		"[toolset_configs.%q]\nurl = %q\ntimeout = \"50ms\"\n", "observability/korrel8r", server.URL), config.WithBaseDefault())
 	s.Require().NoError(err)
-	params := s.params(server.URL, "alice", nil)
+	params := s.tlsParams(server, "alice", nil)
 	params.Config = cfg
 	result, err := s.tool(upstream.ListDomains).Handler(params)
 	s.Require().NoError(err)
@@ -544,25 +525,19 @@ func (s *Suite) TestValidationAndCancellation() {
 	}
 	s.Error((&adapter.Config{URL: "https://example.com", Timeout: -time.Second}).Validate())
 	s.NoError((&adapter.Config{URL: "HTTPS://example.com", Timeout: time.Minute}).Validate())
-	// Both HTTP and HTTPS endpoints are allowed unless require_tls is enabled.
+	// Verified HTTPS is required even when require_tls is disabled.
 	for _, url := range []string{
 		"https://example.com",
 		"https://korrel8r.korrel8r.svc:8443",
-		"http://example.com",
-		"http://svc.example.com",
-		"http://localhost:8080",
-		"http://127.0.0.1:8080",
-		"http://korrel8r.korrel8r.svc:8080",
-		"http://korrel8r.korrel8r.svc.cluster.local:8080",
 	} {
 		s.Run(url, func() {
 			cfg := &adapter.Config{URL: url}
 			s.NoError(cfg.Validate())
 		})
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`[]`)) }))
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`[]`)) }))
 	defer server.Close()
-	params := s.params(server.URL, "alice", nil)
+	params := s.tlsParams(server, "alice", nil)
 	ctx, cancel := context.WithCancel(params.Context)
 	cancel()
 	params.Context = ctx
@@ -571,20 +546,11 @@ func (s *Suite) TestValidationAndCancellation() {
 	s.ErrorContains(result.Error, "context canceled")
 }
 
-// Callers with the same configuration share one transport, so connections are
-// reused, while each request still carries its own caller's token.
-func (s *Suite) TestSharedTransportKeepsCallerIdentity() {
-	var connections atomic.Int32
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func (s *Suite) TestRepeatedCallsKeepCallerIdentity() {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		_, _ = fmt.Fprintf(w, `{"view":%q}`, user)
 	}))
-	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
-		if state == http.StateNew {
-			connections.Add(1)
-		}
-	}
-	server.StartTLS()
 	defer server.Close()
 	tool := s.tool(upstream.GetConsole)
 	shared := s.tlsParams(server, "", nil)
@@ -596,22 +562,21 @@ func (s *Suite) TestSharedTransportKeepsCallerIdentity() {
 		s.Require().NoError(result.Error)
 		s.Contains(result.ContentBlocks[0].Text(), `"`+user+`"`)
 	}
-	s.Equal(int32(1), connections.Load())
 }
 
 // Upstream REST errors already name korrel8r; the adapter must not repeat it.
 func (s *Suite) TestErrorPrefixNotRepeated() {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no console connected", http.StatusNotFound)
 	}))
 	defer server.Close()
-	result, err := s.tool(upstream.GetConsole).Handler(s.params(server.URL, "alice", nil))
+	result, err := s.tool(upstream.GetConsole).Handler(s.tlsParams(server, "alice", nil))
 	s.Require().NoError(err)
 	s.Require().Error(result.Error)
 	s.True(strings.HasPrefix(result.Error.Error(), "korrel8r: GET "), result.Error.Error())
 	s.NotContains(result.Error.Error(), "korrel8r: korrel8r:")
 	// Errors that do not come from the REST client get the prefix.
-	result, err = s.tool(upstream.GetObjects).Handler(s.params(server.URL, "alice", map[string]any{}))
+	result, err = s.tool(upstream.GetObjects).Handler(s.tlsParams(server, "alice", map[string]any{}))
 	s.Require().NoError(err)
 	s.Require().Error(result.Error)
 	s.True(strings.HasPrefix(result.Error.Error(), "korrel8r: "), result.Error.Error())

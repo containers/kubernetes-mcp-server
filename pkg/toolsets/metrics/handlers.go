@@ -173,10 +173,11 @@ func listMetricsHandler(params api.ToolHandlerParams) (*api.ToolCallResult, erro
 	logger.Info("listMetricsHandler called")
 	logger.V(4).Info("listMetricsHandler params", "name_regex", nameRegex)
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	metrics, err := promClient.ListMetrics(params.Context, nameRegex)
 	if err != nil {
@@ -254,10 +255,11 @@ func executeRangeQueryHandler(params api.ToolHandlerParams) (*api.ToolCallResult
 		startTime = endTime.Add(-time.Duration(dur))
 	}
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	cfg := getConfig(params)
 	fullResponse := cfg.RangeQueryFullResponse
@@ -356,10 +358,11 @@ func executeInstantQueryHandler(params api.ToolHandlerParams) (*api.ToolCallResu
 		}
 	}
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	// Execute the instant query
 	result, err := promClient.ExecuteInstantQuery(params.Context, query, queryTime)
@@ -418,10 +421,11 @@ func getLabelNamesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 		return api.NewToolCallResult("", err), nil
 	}
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	// Get label names
 	labels, err := promClient.GetLabelNames(params.Context, metric, startTime, endTime)
@@ -461,10 +465,11 @@ func getLabelValuesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, e
 		return api.NewToolCallResult("", err), nil
 	}
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	// Get label values
 	values, err := promClient.GetLabelValues(params.Context, label, metric, startTime, endTime)
@@ -509,10 +514,11 @@ func getSeriesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error)
 		return api.NewToolCallResult("", err), nil
 	}
 
-	promClient, err := getPromClient(params)
+	promClient, closeClient, err := getPromClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Prometheus client: %w", err)), nil
 	}
+	defer closeClient()
 
 	// Get series
 	series, err := promClient.GetSeries(params.Context, matchList, startTime, endTime)
@@ -549,10 +555,11 @@ func getAlertsHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error)
 	logger.Info("getAlertsHandler called")
 	logger.V(4).Info("getAlertsHandler params", "active", active, "silenced", silenced, "inhibited", inhibited, "unprocessed", unprocessed, "filter", filter, "receiver", receiver)
 
-	amClient, err := getAlertmanagerClient(params)
+	amClient, closeClient, err := getAlertmanagerClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Alertmanager client: %w", err)), nil
 	}
+	defer closeClient()
 
 	alerts, err := amClient.GetAlerts(params.Context, active, silenced, inhibited, unprocessed, parseFilterString(filter), receiver)
 	if err != nil {
@@ -584,10 +591,11 @@ func getSilencesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, erro
 	logger.Info("getSilencesHandler called")
 	logger.V(4).Info("getSilencesHandler params", "filter", filter)
 
-	amClient, err := getAlertmanagerClient(params)
+	amClient, closeClient, err := getAlertmanagerClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Alertmanager client: %w", err)), nil
 	}
+	defer closeClient()
 
 	silences, err := amClient.GetSilences(params.Context, parseFilterString(filter))
 	if err != nil {

@@ -26,7 +26,7 @@ use_route = true
 		logsCfg, ok := ext.(*Config)
 		require.True(t, ok)
 		require.True(t, logsCfg.UseRoute)
-		require.Equal(t, []string{"*"}, logsCfg.AllowedNamespaces)
+		require.Empty(t, logsCfg.AllowedNamespaces)
 		require.NotNil(t, logsCfg.Resolver, "use_route=true must install a Resolver for library consumers")
 		_, ok = logsCfg.Resolver.(*openshift.LogsGatewayResolver)
 		require.True(t, ok)

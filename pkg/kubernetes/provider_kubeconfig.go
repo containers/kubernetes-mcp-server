@@ -336,7 +336,7 @@ func (p *kubeConfigClusterProvider) GetTokenExchangeConfig(target string) *token
 		return nil
 	}
 	t, ok := pc.Targets[target]
-	if !ok {
+	if !ok || t.KubeConfigTargetTokenExchangeConfig == nil {
 		return nil
 	}
 
@@ -429,6 +429,9 @@ func validateTargetTokenExchanges(base *config.Config, pc *KubeConfigProviderCon
 	for _, name := range names {
 		if !slices.Contains(sortedContexts, name) {
 			errs = append(errs, fmt.Errorf("target %q: no matching context in the kubeconfig (available contexts: %s)", name, strings.Join(sortedContexts, ", ")))
+		}
+		if pc.Targets[name].KubeConfigTargetTokenExchangeConfig == nil {
+			continue
 		}
 		if err := resolveTargetConfig(base, pc.Targets[name]).Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("target %q: %w", name, err))

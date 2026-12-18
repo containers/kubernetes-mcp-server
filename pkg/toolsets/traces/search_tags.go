@@ -103,10 +103,11 @@ func searchTagsHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error
 		return api.NewToolCallResult("", fmt.Errorf("invalid end time: %v", err)), nil
 	}
 
-	client, err := getTempoClient(params)
+	client, closeClient, err := getTempoClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
 
 	result, err := client.SearchTagsV2(params.Context, tempoclient.SearchTagsV2Options{
 		Scope:          scope,
@@ -124,5 +125,6 @@ func searchTagsHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error
 	if err := json.Unmarshal([]byte(result), &output); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to unmarshal search tags: %w", err)), nil
 	}
+
 	return api.NewToolCallResultFull(result, output, nil), nil
 }

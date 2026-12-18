@@ -3,9 +3,11 @@ package alertmanagement
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	serverconfig "github.com/containers/kubernetes-mcp-server/pkg/config"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
@@ -31,12 +33,25 @@ type Config struct {
 }
 
 var _ serverconfig.ExtendedConfig = (*Config)(nil)
+var _ serverconfig.RequireTLSValidator = (*Config)(nil)
+
+func (c *Config) ValidateRequireTLS(requireTLS bool) error {
+	if !requireTLS {
+		return nil
+	}
+	return serverconfig.ValidateURLRequiresTLS(c.ManagementAPIURL, "alert management API URL")
+}
 
 var DefaultConfig = &Config{}
 
 func (c *Config) Validate() error {
 	if c.AuthMode != "" && c.AuthMode != auth.AuthModeHeader && c.AuthMode != auth.AuthModeKubeConfig {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
+	}
+	if endpoint := strings.TrimSpace(c.ManagementAPIURL); endpoint != "" {
+		if _, err := (backend.Policy{URL: endpoint}).Resolve(context.Background(), &backend.URLRef{URL: endpoint}); err != nil {
+			return fmt.Errorf("management_api_url: %w", err)
+		}
 	}
 	return nil
 }

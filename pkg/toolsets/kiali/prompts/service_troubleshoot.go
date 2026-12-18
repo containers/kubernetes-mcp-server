@@ -61,7 +61,7 @@ func serviceTroubleshootHandler(params api.PromptHandlerParams) (*api.PromptCall
 
 	klogutil.FromContext(params.Context).Info("Starting service troubleshoot prompt...", "namespace", namespace, "service", service)
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}

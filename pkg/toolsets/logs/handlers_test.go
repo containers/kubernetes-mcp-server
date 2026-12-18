@@ -54,7 +54,7 @@ func newTestParams(t *testing.T, cfg *Config, dynamicClient *dynamicfake.FakeDyn
 
 func handlerParams(t *testing.T, lokiURL string, args map[string]any) api.ToolHandlerParams {
 	t.Helper()
-	return newTestParams(t, &Config{LokiURL: lokiURL}, nil, args)
+	return newTestParams(t, &Config{LokiURL: lokiURL, Insecure: true}, nil, args)
 }
 
 func lokiServer(t *testing.T, responses map[string]mockResponse) *httptest.Server {

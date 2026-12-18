@@ -27,7 +27,7 @@ url = "https://korrel8r.example.com"
 # timeout = "2m"         # per-call backstop; change if traversals take longer
 ```
 
-`url` must be an HTTP(S) base URL, optionally with a path; userinfo, query,
+`url` must be an HTTPS base URL, optionally with a path; userinfo, query,
 and fragment are unsupported. The backend endpoint is global, not selected by
 Kubernetes context. Each HTTPS request carries the caller's bearer token; `header`
 forwards the bearer token from the MCP request, while `kubeconfig` forwards the
@@ -38,10 +38,11 @@ kind and cloud providers) send no credentials, so the backend sees anonymous
 requests. The Korrel8r service decides what that identity may access. With
 `kubeconfig`, all callers share that identity.
 
-As for the other observability backends, bearer tokens are sent only over
-HTTPS: an `http://` endpoint receives anonymous requests in either auth mode.
-Tokens are sent only to the configured origin (scheme, host and port). A
-redirect to another origin fails, and HTTPS-to-HTTP redirects are refused.
+HTTP endpoints are rejected in either auth mode. Each invocation creates a
+destination-bound client using its selected token; clients and credentials are
+not shared between callers. Requests must remain within the configured origin
+(scheme, host and port) and base path. All redirects, including same-origin
+redirects, are refused.
 
 The HTTP client defaults to a 2-minute timeout; set `timeout` above the
 Korrel8r service's traversal timeout if it is configured to return partial
@@ -52,8 +53,8 @@ only when your service returns larger results; use constrained queries to
 avoid large graph or object responses. TLS certificate verification uses the
 system pool plus the Kubernetes REST config CA and mounted service CA.
 Private backend certificates require a trusted CA (for example via
-`SSL_CERT_FILE`); insecure TLS is not supported. If `require_tls = true`,
-HTTP endpoints are rejected.
+`SSL_CERT_FILE`); insecure TLS is not supported. HTTPS is required regardless of
+the global `require_tls` setting.
 
 For HTTPS backends, use an endpoint reachable from the MCP server with a
 trusted certificate for its hostname. Forwarding TLS to `https://localhost`
@@ -88,8 +89,8 @@ disabled_tools = ["korrel8r_get_console", "korrel8r_show_in_console"]
 | Symptom | Check |
 |---|---|
 | Endpoint not configured | Set `[toolset_configs."observability/korrel8r"].url` before calling Korrel8r tools. |
-| Unauthorized with an `http://` URL | Bearer tokens are only sent over HTTPS; use an `https://` endpoint. |
-| `refusing to send credentials` | The service redirected to another origin; configure the URL it redirects to. |
+| HTTP backend rejected | Configure an `https://` endpoint with a trusted certificate. |
+| `redirects are not allowed` | Configure the final backend URL directly. |
 | Unauthorized or no data | Check the caller's token, or that the kubeconfig has a bearer token for `auth_mode = "kubeconfig"`; then backend RBAC and service stores. |
 | Unknown CA | Trust the configured backend's CA; keep hostname verification enabled. |
 | Response too large | Reduce query volume or adjust `max_backend_response_bytes` and `max_result_bytes`. |

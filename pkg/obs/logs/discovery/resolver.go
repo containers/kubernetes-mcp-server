@@ -3,12 +3,13 @@ package discovery
 import (
 	"context"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"k8s.io/client-go/dynamic"
 )
 
-// GatewayResolver resolves base URLs for LokiStack gateway endpoints.
+// GatewayResolver discovers LokiStack gateway references.
 // Implementations may use OpenShift Routes, Ingress, or other mechanisms.
 // A nil GatewayResolver is valid; callers fall back to in-cluster service DNS.
 type GatewayResolver interface {
-	ResolveGatewayURL(ctx context.Context, client dynamic.Interface, namespace, stackName, tenantsMode string) (string, error)
+	ResolveGateway(ctx context.Context, client dynamic.Interface, namespace, stackName, tenantsMode string) (backend.Reference, error)
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -37,6 +38,15 @@ var (
 	_ config.RequireTLSValidator = (*Config)(nil)
 )
 
+func (c *Config) ValidateWithContext(ctx context.Context) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+
+	backend.WarnWildcardNamespaces(ctx, "kiali", c.AllowedNamespaces)
+	return nil
+}
+
 func (c *Config) Validate() error {
 	if c == nil {
 		return errors.New("kiali config is nil")
@@ -51,8 +61,8 @@ func (c *Config) Validate() error {
 		}
 		return c.validateAllowedNamespaces()
 	}
-	if u, err := url.Parse(c.Url); err != nil || u.Scheme == "" || u.Host == "" {
-		return errors.New("url must be a valid URL")
+	if err := backend.ValidateConfiguredURL(c.Url); err != nil {
+		return fmt.Errorf("url must be a valid URL: %w", err)
 	}
 	u, _ := url.Parse(c.Url)
 	if strings.EqualFold(u.Scheme, "https") && !c.Insecure && strings.TrimSpace(c.CertificateAuthority) == "" {

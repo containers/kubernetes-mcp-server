@@ -139,6 +139,7 @@ func searchTracesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, err
 	if err := p.Err(); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to search traces: %w", err)), nil
 	}
+
 	if query == "" {
 		return api.NewToolCallResult("", fmt.Errorf("query parameter must not be empty")), nil
 	}
@@ -153,10 +154,11 @@ func searchTracesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, err
 		return api.NewToolCallResult("", fmt.Errorf("invalid end time: %w", err)), nil
 	}
 
-	client, err := getTempoClient(params)
+	client, closeClient, err := getTempoClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
 
 	results, err := client.Search(params.Context, tempoclient.SearchOptions{
 		Query: query,
@@ -173,5 +175,6 @@ func searchTracesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, err
 	if err := json.Unmarshal([]byte(results), &output); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to unmarshal search results: %w", err)), nil
 	}
+
 	return api.NewToolCallResultFull(results, output, nil), nil
 }

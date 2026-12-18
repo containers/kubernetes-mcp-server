@@ -141,6 +141,7 @@ func (s *RetentionSuite) params(srv *httptest.Server, args map[string]string, li
 	cfg, err := config.ReadToml(s.T().Context(), []byte(`
 [toolset_configs.kiali]
 url = "`+srv.URL+`"
+insecure = true
 `))
 	s.Require().NoError(err)
 	ctx := context.Background()

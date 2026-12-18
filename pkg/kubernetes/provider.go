@@ -125,7 +125,7 @@ func NewProvider(ctx context.Context, cfg *config.Config, opts ...ProviderOption
 		opt(&providerOpts)
 	}
 
-	strategy := resolveStrategy(cfg)
+	strategy := ResolveProviderStrategy(cfg)
 
 	factory, err := getProviderFactory(strategy)
 	if err != nil {
@@ -154,7 +154,8 @@ func NewProvider(ctx context.Context, cfg *config.Config, opts ...ProviderOption
 	return provider, nil
 }
 
-func resolveStrategy(cfg *config.Config) string {
+// ResolveProviderStrategy returns the configured or automatically selected provider strategy.
+func ResolveProviderStrategy(cfg *config.Config) string {
 	if cfg.ClusterProviderStrategy.Get() != "" {
 		return cfg.ClusterProviderStrategy.Get()
 	}

@@ -37,7 +37,7 @@ func meshHealthCheckHandler(params api.PromptHandlerParams) (*api.PromptCallResu
 
 	klogutil.FromContext(params.Context).Info("Starting mesh health check prompt...")
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}

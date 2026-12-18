@@ -3,7 +3,6 @@ package alertmanager
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/prometheus/client_golang/api"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
-	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
 )
 
 // Loader defines the interface for querying Alertmanager
@@ -43,26 +41,11 @@ func NewAlertmanagerClient(apiConfig api.Config) (*RealLoader, error) {
 		return nil, fmt.Errorf("failed to parse Alertmanager URL: %w", err)
 	}
 
-	host := parsedURL.Host
-	if host == "" {
-		host = strings.TrimPrefix(apiConfig.Address, "//")
-	}
-
-	scheme := parsedURL.Scheme
-	if scheme == "" {
-		scheme = "http"
-	}
-
 	cfg := client.DefaultTransportConfig().
-		WithHost(host).
-		WithSchemes([]string{scheme})
-
-	rt := apiConfig.RoundTripper
-	if rt == nil {
-		rt = http.DefaultTransport
-	}
-	httpClient := auth.NewHTTPClient(rt, 0)
-	transport := httptransport.NewWithClient(cfg.Host, cfg.BasePath, cfg.Schemes, httpClient)
+		WithHost(parsedURL.Host).
+		WithSchemes([]string{parsedURL.Scheme})
+	cfg.BasePath = strings.TrimRight(parsedURL.Path, "/") + cfg.BasePath
+	transport := httptransport.NewWithClient(cfg.Host, cfg.BasePath, cfg.Schemes, apiConfig.Client)
 	c := client.New(transport, nil)
 
 	return &RealLoader{

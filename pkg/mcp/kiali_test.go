@@ -39,6 +39,7 @@ func (s *KialiSuite) SetupTest() {
 		enable_target_compatibility_tool_filters = false
 		[toolset_configs.kiali]
 		url = "%s"
+		insecure = true
 	`, s.toolsetName, s.mockServer.Config().Host)))
 	s.Require().NoError(err, "failed to parse kiali toolset config")
 	s.Cfg = cfg
@@ -767,6 +768,7 @@ func (s *KialiSuite) applyDeniedVirtualServiceConfig() {
 		kind = "VirtualService"
 		[toolset_configs.kiali]
 		url = "%s"
+		insecure = true
 	`, s.toolsetName, s.mockServer.Config().Host)))
 	s.Require().NoError(err, "failed to parse kiali denied_resources config")
 	s.Cfg = cfg

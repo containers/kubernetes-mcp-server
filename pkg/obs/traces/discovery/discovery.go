@@ -3,12 +3,12 @@ package discovery
 import (
 	"context"
 	"fmt"
-	"net/url"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/dynamic"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 )
 
@@ -19,7 +19,7 @@ type TempoInstance struct {
 	Multitenancy bool     `json:"multitenancy"`
 	Tenants      []string `json:"tenants,omitempty"`
 	Status       string   `json:"status"`
-	baseURL      string
+	backend      backend.Reference
 }
 
 type KindType string
@@ -81,11 +81,7 @@ func listTempoStacks(ctx context.Context, k8sClient dynamic.Interface, resolver 
 			serviceName = DNSName(fmt.Sprintf("tempo-%s-query-frontend", tempo.Name))
 		}
 
-		baseURL, err := resolveBaseURL(ctx, k8sClient, resolver, tempo.Namespace, serviceName, multitenancy)
-		if err != nil {
-			klogutil.LogWarn(klogutil.FromContext(ctx), "Failed to resolve base URL for TempoStack, skipping", klogutil.Field("namespace", tempo.Namespace), klogutil.Field("name", tempo.Name), klogutil.Err(err))
-			continue
-		}
+		ref := resolveEndpoint(ctx, k8sClient, resolver, tempo.Namespace, serviceName, multitenancy)
 
 		status := getStatusFromConditions(tempo.Status.Conditions)
 
@@ -96,7 +92,7 @@ func listTempoStacks(ctx context.Context, k8sClient dynamic.Interface, resolver 
 			Multitenancy: multitenancy,
 			Tenants:      tenants,
 			Status:       status,
-			baseURL:      baseURL,
+			backend:      ref,
 		})
 	}
 
@@ -130,11 +126,7 @@ func listTempoMonolithics(ctx context.Context, k8sClient dynamic.Interface, reso
 			serviceName = DNSName(fmt.Sprintf("tempo-%s", tempo.Name))
 		}
 
-		baseURL, err := resolveBaseURL(ctx, k8sClient, resolver, tempo.Namespace, serviceName, multitenancy)
-		if err != nil {
-			klogutil.LogWarn(klogutil.FromContext(ctx), "Failed to resolve base URL for TempoMonolithic, skipping", klogutil.Field("namespace", tempo.Namespace), klogutil.Field("name", tempo.Name), klogutil.Err(err))
-			continue
-		}
+		ref := resolveEndpoint(ctx, k8sClient, resolver, tempo.Namespace, serviceName, multitenancy)
 
 		status := getStatusFromConditions(tempo.Status.Conditions)
 
@@ -145,7 +137,7 @@ func listTempoMonolithics(ctx context.Context, k8sClient dynamic.Interface, reso
 			Multitenancy: multitenancy,
 			Tenants:      tenants,
 			Status:       status,
-			baseURL:      baseURL,
+			backend:      ref,
 		})
 	}
 
@@ -161,23 +153,27 @@ func getStatusFromConditions(conditions []metav1.Condition) string {
 	return ""
 }
 
-func resolveBaseURL(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver, namespace, serviceName string, multitenancy bool) (string, error) {
+func resolveEndpoint(ctx context.Context, k8sClient dynamic.Interface, resolver EndpointResolver, namespace, serviceName string, multitenancy bool) backend.Reference {
+	basePath := ""
+	if multitenancy {
+		basePath = "/api/traces/v1"
+	}
 	if resolver != nil {
 		endpoint, err := resolver.ResolveEndpoint(ctx, k8sClient, namespace, serviceName)
 		if err == nil {
-			return endpoint, nil
+			endpoint.BasePath = basePath
+			return endpoint
 		}
 		klogutil.FromContext(ctx).V(4).Info("Route not found, falling back to service DNS", "namespace", namespace, "service", serviceName, "error", err)
 	}
 	if multitenancy {
-		return fmt.Sprintf("https://%s.%s.svc:8080", serviceName, namespace), nil
+		return &backend.ServiceRef{Name: serviceName, Namespace: namespace, Scheme: "https", Port: 8080, BasePath: basePath}
 	}
-	return fmt.Sprintf("http://%s.%s.svc:3200", serviceName, namespace), nil
+	return &backend.ServiceRef{Name: serviceName, Namespace: namespace, Scheme: "http", Port: 3200}
 }
 
-func (t *TempoInstance) GetURL(tenant string) string {
-	if t.Multitenancy {
-		return fmt.Sprintf("%s/api/traces/v1/%s/tempo", t.baseURL, url.PathEscape(tenant))
-	}
-	return t.baseURL
+// Reference returns the discovered backend for authorization before use.
+// Multi-tenant references identify the gateway's /api/traces/v1 base path.
+func (t *TempoInstance) Reference() backend.Reference {
+	return t.backend
 }

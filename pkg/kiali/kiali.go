@@ -2,7 +2,6 @@ package kiali
 
 import (
 	"context"
-	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,21 +11,17 @@ import (
 
 	"k8s.io/client-go/rest"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
-	"github.com/containers/kubernetes-mcp-server/pkg/tlsutil"
 )
 
 type Kiali struct {
-	cfg                  *config.Config
-	bearerToken          string
-	kialiURL             string
-	kialiInsecure        bool
-	certificateAuthority string
-	tlsMinVersion        string
-	tlsCipherSuites      []string
-	requireTLS           func() bool
+	cfg         *config.Config
+	bearerToken string
+	target      backend.Target
+	options     backend.Options
 }
 
 // bearerTokenFromRESTConfig returns the bearer token from an in-cluster or kubeconfig
@@ -49,63 +44,84 @@ func bearerTokenFromRESTConfig(restConfig *rest.Config) string {
 }
 
 // NewKiali creates a new Kiali instance
-func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
+func NewKiali(ctx context.Context, cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("config is required")
 	}
+
 	if kubernetes == nil {
 		return nil, fmt.Errorf("kubernetes rest config is required")
 	}
-	kiali := &Kiali{
-		cfg:             cfg,
-		requireTLS:      func() bool { return cfg.RequireTLS.Get() },
-		tlsMinVersion:   cfg.TLSMinVersion.Get(),
-		tlsCipherSuites: cfg.TLSCipherSuites.Get(),
-		bearerToken:     bearerTokenFromRESTConfig(kubernetes),
-	}
-	if tc, ok := cfg.GetToolsetConfig("kiali"); ok {
-		if kc, ok := tc.(*Config); ok && kc != nil {
-			kiali.kialiURL = kc.Url
-			kiali.kialiInsecure = kc.Insecure
-			kiali.certificateAuthority = kc.CertificateAuthority
+
+	kialiCfg, _ := kialiConfigFrom(cfg)
+	if kialiCfg != nil {
+		if err := kialiCfg.ValidateRequireTLS(cfg.RequireTLS.Get()); err != nil {
+			return nil, err
 		}
 	}
-	if strings.TrimSpace(kiali.kialiURL) == "" {
-		kiali.kialiURL = getDiscoveredURL()
+
+	policy := backendPolicy(kialiCfg, cfg)
+	var target backend.Target
+	var err error
+	if policy.URL != "" {
+		target, err = policy.Resolve(ctx, &backend.URLRef{URL: policy.URL})
+	} else if service := getDiscoveredService(); service != nil {
+		target, err = policy.Resolve(ctx, service)
 	}
-	return kiali, nil
+	if err != nil {
+		return nil, fmt.Errorf("resolve Kiali backend: %w", err)
+	}
+
+	return newKiali(cfg, kialiCfg, target, bearerTokenFromRESTConfig(kubernetes)), nil
+}
+
+func backendPolicy(kialiCfg *Config, serverCfg *config.Config) backend.Policy {
+	policy := backend.Policy{AllowedNamespaces: urlDiscoveryNamespaces(kialiCfg)}
+	if kialiCfg != nil {
+		policy.URL = strings.TrimSpace(kialiCfg.Url)
+		requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()
+		policy.AllowInsecure = kialiCfg.Insecure && !requireTLS
+	}
+	return policy
+}
+
+func newKiali(cfg *config.Config, kialiCfg *Config, target backend.Target, bearerToken string) *Kiali {
+	options := backend.Options{
+		TLSMinVersion:   cfg.TLSMinVersion.Get(),
+		TLSCipherSuites: cfg.TLSCipherSuites.Get(),
+	}
+	if kialiCfg != nil && strings.TrimSpace(kialiCfg.CertificateAuthority) != "" {
+		options.CAFiles = []string{kialiCfg.CertificateAuthority}
+	}
+
+	return &Kiali{cfg: cfg, bearerToken: bearerToken, target: target, options: options}
 }
 
 // validateAndGetURL validates the Kiali client configuration and returns the full URL
 // by safely concatenating the base URL with the provided endpoint, avoiding duplicate
 // or missing slashes regardless of trailing/leading slashes.
 func (k *Kiali) validateAndGetURL(endpoint string) (string, error) {
-	if k == nil || k.kialiURL == "" {
+	if k == nil || k.target.URL() == "" {
 		return "", fmt.Errorf("kiali client not initialized")
 	}
-	baseStr := strings.TrimSpace(k.kialiURL)
-	if baseStr == "" {
-		return "", fmt.Errorf("kiali server URL not configured")
-	}
-	baseURL, err := url.Parse(baseStr)
-	if err != nil {
-		return "", fmt.Errorf("invalid kiali base URL: %w", err)
-	}
+
 	if endpoint == "" {
-		return baseURL.String(), nil
+		return k.target.URL(), nil
 	}
-	// Parse the endpoint to extract path, query, and fragment
+
+	// Parse the endpoint path and query; fragments are not part of HTTP requests.
 	endpoint = strings.TrimSpace(endpoint)
 	endpointURL, err := url.Parse(endpoint)
-
 	if err != nil {
 		return "", fmt.Errorf("invalid endpoint path: %w", err)
 	}
+
 	// Reject absolute URLs - endpoint should be a relative path
 	if endpointURL.Scheme != "" || endpointURL.Host != "" {
 		return "", fmt.Errorf("endpoint must be a relative path, not an absolute URL")
 	}
-	resultURL, err := url.JoinPath(baseURL.String(), endpointURL.Path)
+
+	resultURL, err := url.JoinPath(k.target.URL(), endpointURL.Path)
 	if err != nil {
 		return "", fmt.Errorf("failed to join kiali base URL with endpoint path: %w", err)
 	}
@@ -114,79 +130,15 @@ func (k *Kiali) validateAndGetURL(endpoint string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to parse joined URL: %w", err)
 	}
+
 	u.RawQuery = endpointURL.RawQuery
-	u.Fragment = endpointURL.Fragment
 
 	return u.String(), nil
 }
 
-func (k *Kiali) createHTTPClient(ctx context.Context) (*http.Client, error) {
-	logger := klogutil.FromContext(ctx)
-	// Build TLS options based on configuration
-	var tlsOpts []tlsutil.TLSConfigOption
-
-	// Apply InsecureSkipVerify if configured
-	if k.kialiInsecure {
-		tlsOpts = append(tlsOpts, tlsutil.WithInsecureSkipVerify(true))
-	}
-
-	// If a custom Certificate Authority is configured, load and add it
-	if caValue := strings.TrimSpace(k.certificateAuthority); caValue != "" {
-		caPEM, err := os.ReadFile(caValue)
-		if err != nil {
-			logger.Error(err, "failed to read CA certificate from file, proceeding without custom CA", "ca_file", caValue)
-		} else {
-			// Start with the host system pool when possible so we don't drop system roots
-			var certPool *x509.CertPool
-			if systemPool, err := x509.SystemCertPool(); err == nil && systemPool != nil {
-				certPool = systemPool
-			} else {
-				certPool = x509.NewCertPool()
-			}
-			if ok := certPool.AppendCertsFromPEM(caPEM); ok {
-				tlsOpts = append(tlsOpts, tlsutil.WithRootCAs(certPool))
-			} else {
-				logger.V(0).Info("failed to append provided certificate authority; proceeding without custom CA")
-			}
-		}
-	}
-
-	// Build TLS config from stored min version and cipher suites.
-	tlsConfig, err := tlsutil.BuildTLSConfig(k.tlsMinVersion, k.tlsCipherSuites, tlsOpts...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build TLS config: %w", err)
-	}
-
-	return k.wrapWithTLSEnforcement(&http.Client{
-		Transport: &http.Transport{
-			TLSClientConfig: tlsConfig,
-		},
-	}), nil
-}
-
-// wrapWithTLSEnforcement wraps the HTTP client with TLS enforcement if require_tls is configured.
-func (k *Kiali) wrapWithTLSEnforcement(client *http.Client) *http.Client {
-	if k.requireTLS == nil {
-		return client
-	}
-	return config.NewTLSEnforcingClient(client, k.requireTLS)
-}
-
-// CurrentAuthorizationHeader returns the Authorization header value that the
-// Kiali client is currently configured to use (Bearer <token>), or empty
-// if no bearer token is configured.
-func (k *Kiali) authorizationHeader() string {
-	if k == nil {
-		return ""
-	}
-	token := strings.TrimSpace(k.bearerToken)
-	if token == "" {
-		return ""
-	}
-	if strings.HasPrefix(token, "Bearer ") {
-		return token
-	}
-	return "Bearer " + token
+func (k *Kiali) createHTTPClient() (*http.Client, error) {
+	token := strings.TrimPrefix(strings.TrimSpace(k.bearerToken), "Bearer ")
+	return backend.NewClient(k.target, token, k.options)
 }
 
 func (k *Kiali) backendLimit() (int64, error) {
@@ -204,6 +156,7 @@ func (k *Kiali) ExecuteRequest(ctx context.Context, endpoint string, arguments m
 	if err != nil {
 		return "", err
 	}
+
 	ApiCallURL, err := k.validateAndGetURL(endpoint)
 	if err != nil {
 		return "", err
@@ -218,26 +171,27 @@ func (k *Kiali) ExecuteRequest(ctx context.Context, endpoint string, arguments m
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal arguments: %w", err)
 	}
+
 	klogutil.FromContext(ctx).V(0).Info("kiali API call", "url.full", ApiCallURL)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ApiCallURL, strings.NewReader(string(jsonData)))
 	if err != nil {
 		return "", err
 	}
-	authHeader := k.authorizationHeader()
-	if authHeader != "" {
-		req.Header.Set("Authorization", authHeader)
-	}
+
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Kubernetes-MCP-Server", "true")
-	client, err := k.createHTTPClient(ctx)
+	client, err := k.createHTTPClient()
 	if err != nil {
 		return "", err
 	}
+	defer client.CloseIdleConnections()
+
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = resp.Body.Close() }()
+
 	respBody, err := kubernetes.ReadCapped(resp.Body, limit)
 	if err != nil {
 		if kubernetes.IsResponseTooLarge(err) {
@@ -245,6 +199,7 @@ func (k *Kiali) ExecuteRequest(ctx context.Context, endpoint string, arguments m
 		}
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if len(respBody) > 0 {
 			return "", fmt.Errorf("kiali API error: %s", strings.TrimSpace(string(respBody)))

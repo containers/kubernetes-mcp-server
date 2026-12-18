@@ -26,7 +26,7 @@ use_route = true
 		tracesCfg, ok := ext.(*Config)
 		require.True(t, ok)
 		require.True(t, tracesCfg.UseRoute)
-		require.Equal(t, []string{"*"}, tracesCfg.AllowedNamespaces)
+		require.Empty(t, tracesCfg.AllowedNamespaces)
 		require.NotNil(t, tracesCfg.Resolver, "use_route=true must install a Resolver for library consumers")
 		_, ok = tracesCfg.Resolver.(*openshift.RouteClient)
 		require.True(t, ok)
