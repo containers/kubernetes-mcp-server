@@ -28,6 +28,13 @@
 /evals/tasks/kiali/                   @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @aljesusg @josunect
 /docs/KIALI.md                        @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @aljesusg @josunect
 
+# toolset: korrel8r
+/pkg/toolsets/korrel8r/               @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @iNecas
+/pkg/mcp/korrel8r*                    @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @iNecas
+/build/korrel8r.mk                    @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @iNecas
+/evals/tasks/korrel8r/                @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @iNecas
+/docs/korrel8r.md                     @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @iNecas
+
 # toolset: kubevirt
 /pkg/toolsets/kubevirt/               @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @ksimon1 @lyarwood
 /pkg/kubevirt/                        @Cali0707 @manusa @matzew @nader-ziada @2uasimojo @ksimon1 @lyarwood

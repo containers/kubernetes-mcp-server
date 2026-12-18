@@ -2,7 +2,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -23,6 +54,14 @@
             "null",
             "array"
           ]
+        },
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
         },
         "start": {
           "additionalProperties": false,
@@ -324,7 +363,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -339,6 +409,14 @@
         "depth": {
           "description": "Maximum number of correlation steps to follow from the start. Depth 1 returns direct correlations only.",
           "type": "integer"
+        },
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
         },
         "start": {
           "additionalProperties": false,
@@ -640,7 +718,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -651,7 +760,16 @@
     "description": "Read the user's OpenShift console view/search when asked \"what am I looking at?\". Only works when the user is logged in to the OpenShift console and has enabled AI navigation for their session. Report if the console is unavailable.",
     "inputSchema": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "name": "korrel8r_get_console",
@@ -883,7 +1001,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -947,6 +1096,14 @@
             "object"
           ]
         },
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
         "query": {
           "description": "Query string 'domain:class:selector'. Use 'korrel8r_help' for unfamiliar query syntax.",
           "type": "string"
@@ -979,7 +1136,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -993,6 +1181,14 @@
       "properties": {
         "domain": {
           "description": "Name of the domain to get help for.",
+          "type": "string"
+        },
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
           "type": "string"
         }
       },
@@ -1019,7 +1215,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -1033,6 +1260,14 @@
       "properties": {
         "domain": {
           "description": "Name of the domain to list",
+          "type": "string"
+        },
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
           "type": "string"
         }
       },
@@ -1070,7 +1305,38 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -1081,7 +1347,16 @@
     "description": "Use this when you need to find known domains and configured stores. Use 'korrel8r_list_domain_classes' to find classes for a domain.",
     "inputSchema": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "name": "korrel8r_list_domains",
@@ -1132,7 +1407,130 @@
   {
     "_meta": {
       "io.kubernetes-mcp-server/rbac": {
-        "none": {},
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
+        "version": "v1alpha1"
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Korrel8r: list instances"
+    },
+    "description": "List Korrel8r instances available in the Kubernetes cluster.\nWhen there is more than one, pass the returned korrel8rNamespace and korrel8rName to other Korrel8r tools.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "korrel8r_list_instances",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "instances": {
+          "description": "Korrel8r instances in the cluster",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "korrel8rName": {
+                "description": "Name of the Korrel8r Service",
+                "type": "string"
+              },
+              "korrel8rNamespace": {
+                "description": "Namespace of the Korrel8r Service",
+                "type": "string"
+              },
+              "url": {
+                "description": "URL used to reach the instance",
+                "type": "string"
+              }
+            },
+            "required": [
+              "korrel8rNamespace",
+              "korrel8rName",
+              "url"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "instances"
+      ],
+      "type": "object"
+    },
+    "title": "Korrel8r: list instances"
+  },
+  {
+    "_meta": {
+      "io.kubernetes-mcp-server/rbac": {
+        "bounded": {
+          "requirements": [
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "resource": "services"
+                }
+              },
+              "verbs": [
+                "list"
+              ]
+            },
+            {
+              "namespace": {
+                "all": true
+              },
+              "target": {
+                "resource": {
+                  "apiGroup": "route.openshift.io",
+                  "resource": "routes"
+                }
+              },
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
         "version": "v1alpha1"
       }
     },
@@ -1145,6 +1543,14 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "korrel8rName": {
+          "description": "Name of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
+        "korrel8rNamespace": {
+          "description": "Kubernetes namespace of the Korrel8r instance. Use korrel8r_list_instances to discover valid values. Optional when there is only one instance.",
+          "type": "string"
+        },
         "search": {
           "additionalProperties": false,
           "description": "The troubleshooting panel displays the results of this correlation search.",

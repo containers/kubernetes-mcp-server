@@ -10,7 +10,7 @@ Prometheus, or Tempo backends. The account is bound to the built-in read-only
 local eval cluster only: there is no Service or ingress, and the port-forward
 binds only to `127.0.0.1`. Do not expose it to other users.
 
-The single task investigates a `checkout-eval` Deployment in `korrel8r-eval`.
+The flag-ship task (scope `graph`) investigates a `checkout-eval` Deployment in `korrel8r-eval`.
 It traces the live ReplicaSet and Pod to a mounted ConfigMap, ServiceAccount,
 application log, and `Unhealthy` Warning Event. A healthy decoy workload tests
 whether the agent attributes the log and Event to the right Pod. The probe
@@ -27,6 +27,18 @@ export MODEL_BASE_URL='https://your-model-endpoint/v1'
 export MODEL_KEY='your-api-key'
 make run-korrel8r-evals AGENT=builtin-openai
 ```
+
+Two easy discovery tasks (scope `discovery`) extend coverage beyond graph creation:
+
+- `list-domains` (easy): report the available correlation domains (k8s, log) with an
+  example class from each. Exercises `korrel8r_list_domains` / `korrel8r_list_domain_classes`.
+- `get-objects` (easy): retrieve the indexed application log for the failing
+  `checkout-eval` pod without confusing it with the decoy. Exercises `korrel8r_get_objects`.
+
+The discovery tasks are not part of the core baseline: with only `core,config`
+enabled the agent cannot query the Korrel8r API, so there is no baseline to
+compare against. The toolset eval asserts any `korrel8r_.*` tool for them,
+while the graph task keeps its `korrel8r_create_.*_graph` assertion.
 
 The target builds and starts the MCP server, runs the suite (which deploys
 Korrel8r and port-forwards localhost `:18080`), then stops the server and

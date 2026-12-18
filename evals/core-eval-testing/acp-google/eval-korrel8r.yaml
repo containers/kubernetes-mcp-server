@@ -35,9 +35,20 @@ config:
     - glob: ../../tasks/*/*/*.yaml
       labelSelector:
         suite: korrel8r
+        scope: graph
       assertions:
         toolsUsed:
           - server: kubernetes
             toolPattern: "korrel8r_create_.*_graph"
         minToolCalls: 1
         maxToolCalls: 25
+    - glob: ../../tasks/*/*/*.yaml
+      labelSelector:
+        suite: korrel8r
+        scope: discovery
+      assertions:
+        toolsUsed:
+          - server: kubernetes
+            toolPattern: "korrel8r_.*"
+        minToolCalls: 1
+        maxToolCalls: 10

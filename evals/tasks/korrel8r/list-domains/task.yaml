@@ -1,0 +1,52 @@
+kind: Task
+apiVersion: mcpchecker/v1alpha2
+metadata:
+  labels:
+    suite: korrel8r
+    scope: discovery
+    project: korrel8r
+    requires: korrel8r
+  annotations:
+    project-name: "Korrel8r"
+    project-url: "https://korrel8r.github.io/korrel8r/"
+  name: "List the available Korrel8r correlation domains"
+  category: "Kubernetes cross-signal correlation"
+  description: "Report which signal domains Korrel8r can correlate in this cluster, with an example class from each."
+  difficulty: easy
+spec:
+  requires:
+    - extension: kubernetes
+      as: k8s
+  setup:
+    - script:
+        file: ../shared/setup.sh
+        timeout: 240s
+  verify:
+    - script:
+        inline: |-
+          #!/usr/bin/env bash
+          set -e
+          port="${KORREL8R_EVAL_PORT:-18080}"
+          domains="$(curl --fail --silent --max-time 5 "http://127.0.0.1:${port}/api/v1alpha1/domains")"
+          for d in k8s log; do
+            if ! echo "${domains}" | grep -q "\"${d}\""; then
+              echo "ERROR: expected domain ${d} to be listed by the Korrel8r API"
+              exit 1
+            fi
+          done
+          echo "Korrel8r lists the k8s and log domains"
+    - llmJudge:
+        contains: >-
+          Reports that the k8s (Kubernetes resource) and log domains are
+          available for correlation, and names at least one example class from
+          each, such as a k8s resource class (for example Pod, Deployment, or
+          Event) and the log:application class. Does not invent domains or
+          classes that were not returned by the API.
+  cleanup:
+    - script:
+        file: ../shared/teardown.sh
+  prompt:
+    inline: >-
+      Which signal domains does Korrel8r currently support for correlation in
+      this cluster? Give an example class from each domain so I know what kinds
+      of signals it can work with.
