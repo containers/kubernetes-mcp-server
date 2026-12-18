@@ -350,7 +350,7 @@ func (s *NetObservSuite) TestSynthesizedURLMatchesClientTransport() {
 		{name: "OpenShift keeps HTTPS with insecure", isOpenShift: true, insecure: true, scheme: "https"},
 	} {
 		s.Run(tc.name, func() {
-			var handler http.Handler = http.NotFoundHandler()
+			var handler = http.NotFoundHandler()
 			if tc.isOpenShift {
 				handler = test.NewInOpenShiftHandler()
 			}
