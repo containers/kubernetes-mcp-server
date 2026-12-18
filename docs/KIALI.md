@@ -45,6 +45,23 @@ When `require_tls` is on and discovery cannot find a reachable HTTPS endpoint, s
 
 Status probes and API calls use the same destination-bound backend client. Configure the final endpoint directly: redirects are rejected. A configured CA file that cannot be read or parsed causes the request to fail.
 
+#### HTTP-only installations
+
+After upgrading, Kiali installations that only serve HTTP (often on port `20001`) need these settings:
+
+```toml
+require_tls = false
+
+[toolset_configs.kiali]
+insecure = true
+```
+
+`require_tls = false` alone no longer allows HTTP. Without `insecure = true`, HTTP discovery and status probes are blocked, and Kiali tools may be missing from `tools/list`.
+
+`insecure = true` also disables HTTPS certificate verification and allows bearer tokens to be sent over HTTP.
+
+For the other backend upgrade steps, see [Backend connection changes](configuration-changes.md#backend-connection-changes).
+
 ### How authentication works
 
 - Kiali uses the bearer token from the derived Kubernetes REST configuration. Depending on `cluster_auth_mode`, this is the caller's token (after token exchange when configured) or the kubeconfig/in-cluster ServiceAccount token.
@@ -103,6 +120,7 @@ curl -sk -X POST "${KIALI_URL}api/chat/mcp/list_clusters" \
 
 - Kiali tools missing from `tools/list` → set `[toolset_configs.kiali].url` or ensure a Kiali CR is installed so the in-cluster Service URL can be discovered.
 - Kiali tools missing with `require_tls = true` → discovery uses HTTPS only; set `[toolset_configs.kiali].url` to your HTTPS Kiali endpoint if in-cluster HTTP is all that is available.
+- Kiali tools missing after upgrading an HTTP-only installation → follow the [HTTP-only setup](#http-only-installations). Setting `require_tls = false` alone does not allow HTTP.
 - Tools still missing with a Kiali CR installed → `GET {url}/api/status` is probably failing (often **401**). Bind the MCP ServiceAccount to **`kiali-viewer`** and re-test the curl probe above from the MCP pod.
 - Invalid or unreachable URL → ensure `[toolset_configs.kiali].url` is a valid `http(s)://host` URL and that `GET {url}/api/status` succeeds from the MCP server with the MCP server's bearer token.
 - TLS certificate validation:

@@ -38,7 +38,7 @@ func NewNetObserv(ctx context.Context, cfg *config.Config, restConfig *rest.Conf
 
 	isOpenShift := clusterIsOpenShiftFromDiscovery(discoveryClient)
 	resolved, trustedNamespace := resolveClientConfig(ctx, cfg, isOpenShift, detected)
-	target, err := resolved.resolveTarget(trustedNamespace, isOpenShift, cfg.RequireTLS.Get())
+	target, err := resolved.resolveTarget(ctx, trustedNamespace, isOpenShift, cfg.RequireTLS.Get())
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func resolveClientConfig(ctx context.Context, cfg *config.Config, isOpenShift bo
 	return resolved, trustedNamespace
 }
 
-func (c *Config) resolveTarget(trustedNamespace string, isOpenShift, requireTLS bool) (backend.Target, error) {
+func (c *Config) resolveTarget(ctx context.Context, trustedNamespace string, isOpenShift, requireTLS bool) (backend.Target, error) {
 	if requireTLS && c.Insecure {
 		return backend.Target{}, fmt.Errorf("insecure is not allowed when require_tls is enabled")
 	}
@@ -84,7 +84,7 @@ func (c *Config) resolveTarget(trustedNamespace string, isOpenShift, requireTLS 
 		AllowInsecure:     c.Insecure && !requireTLS,
 	}
 	if policy.URL != "" {
-		return policy.Resolve(&backend.URLRef{URL: policy.URL})
+		return policy.Resolve(ctx, &backend.URLRef{URL: policy.URL})
 	}
 
 	namespace, service, port := c.Namespace, c.Service, c.Port
@@ -98,11 +98,11 @@ func (c *Config) resolveTarget(trustedNamespace string, isOpenShift, requireTLS 
 		port = DefaultPluginPort
 	}
 	scheme := "https"
-	if !isOpenShift && c.Insecure {
+	if !c.serviceUsesTLS(isOpenShift) {
 		scheme = "http"
 	}
 
-	return policy.Resolve(&backend.ServiceRef{Namespace: namespace, Name: service, Port: port, Scheme: scheme})
+	return policy.Resolve(ctx, &backend.ServiceRef{Namespace: namespace, Name: service, Port: port, Scheme: scheme})
 }
 
 func clientOptions(cfg *config.Config, restConfig *rest.Config, certificateAuthority string) backend.Options {
@@ -155,7 +155,6 @@ func (n *NetObserv) validateAndGetURL(endpoint string) (string, error) {
 	}
 
 	u.RawQuery = endpointURL.RawQuery
-	u.Fragment = endpointURL.Fragment
 	return u.String(), nil
 }
 

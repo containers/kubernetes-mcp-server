@@ -73,6 +73,11 @@ func (c *Config) ValidateWithContext(ctx context.Context) error {
 }
 
 func (c *Config) validate() error {
+	if c.LokiURL != "" {
+		if err := backend.ValidateConfiguredURL(c.LokiURL); err != nil {
+			return fmt.Errorf("loki_url: %w", err)
+		}
+	}
 	if err := backend.ValidateNamespaces(c.AllowedNamespaces); err != nil {
 		return err
 	}

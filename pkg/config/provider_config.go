@@ -1,7 +1,7 @@
 package config
 
-var providerConfigRegistry = newExtendedConfigRegistry()
+var providerConfigRegistry = newExtendedConfigRegistry[ProviderConfig]()
 
-func RegisterProviderConfig(name string, parser ExtendedConfigParser) {
+func RegisterProviderConfig(name string, parser ProviderConfigParser) {
 	providerConfigRegistry.register(name, parser)
 }

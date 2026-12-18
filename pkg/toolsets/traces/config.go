@@ -73,6 +73,11 @@ func (c *Config) ValidateWithContext(ctx context.Context) error {
 }
 
 func (c *Config) validate() error {
+	if c.TempoURL != "" {
+		if err := backend.ValidateConfiguredURL(c.TempoURL); err != nil {
+			return fmt.Errorf("tempo_url: %w", err)
+		}
+	}
 	if err := backend.ValidateNamespaces(c.AllowedNamespaces); err != nil {
 		return err
 	}

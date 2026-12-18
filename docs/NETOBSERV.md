@@ -1,6 +1,8 @@
 # NetObserv integration
 
-This server exposes tools that call the [NetObserv](https://github.com/netobserv-network-observability/netobserv-operator) console plugin backend API (flows, metrics, export). The toolset targets OpenShift clusters with the NetObserv operator installed; other Kubernetes distributions work when you set `[toolset_configs.netobserv].url` explicitly.
+This server exposes tools that call the [NetObserv](https://github.com/netobserv-network-observability/netobserv-operator) console plugin backend API (flows, metrics, export). The toolset targets OpenShift clusters with the NetObserv operator installed. On other Kubernetes distributions, use an HTTPS endpoint or explicitly allow HTTP as described under [TLS](#tls).
+
+For upgrade steps, see [Backend connection changes](configuration-changes.md#backend-connection-changes).
 
 Namespace and workload discovery use the **core** Kubernetes toolset; Prometheus rules and Alertmanager silences belong in the **observability/metrics** toolset, not here.
 
@@ -24,7 +26,7 @@ toolsets = ["core", "netobserv"]
 # port = 9001
 ```
 
-When `netobserv` is listed in `toolsets`, configuration is loaded from `[toolset_configs.netobserv]` if present. Without `url`, the plugin defaults to `https://netobserv-plugin.netobserv.svc.cluster.local:9001`. On OpenShift, the projected service CA at `/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt` is used when present. FlowCollector detection may select the Service and port, but cannot authorize a different namespace: set `namespace` explicitly for installations outside `netobserv`.
+When `netobserv` is listed in `toolsets`, configuration is loaded from `[toolset_configs.netobserv]` if present. With default settings and no `url`, the plugin endpoint is `https://netobserv-plugin.netobserv.svc.cluster.local:9001`. On OpenShift, the projected service CA at `/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt` is used when present. FlowCollector detection may select the Service and port, but cannot authorize a different namespace: set `namespace` explicitly for installations outside `netobserv`.
 
 ### Cluster compatibility filtering
 
@@ -114,6 +116,8 @@ Grant the release ServiceAccount permission to:
 ### TLS
 
 Verified HTTPS is the default on all clusters. Trust combines system roots, Kubernetes REST-config CA data/files, and the configured `certificate_authority` (including the optional OpenShift service CA). HTTP and unverified HTTPS require explicit `insecure = true` and emit a warning; `require_tls = true` rejects that setting. On non-OpenShift clusters, synthesized URLs use HTTP only with `insecure = true`. Requests are bound to the authorized backend's origin and base path and do not follow redirects.
+
+On OpenShift, synthesized URLs stay HTTPS even with `insecure = true`. To connect to an HTTP-only plugin there, also set `url` to its `http://` endpoint and leave top-level `require_tls = false`.
 
 Global `tls_min_version` / `tls_cipher_suites` (and `TLS_MIN_VERSION` / `TLS_CIPHER_SUITES` env overrides) apply to the NetObserv HTTP client. See [configuration.md](configuration.md#server-settings).
 

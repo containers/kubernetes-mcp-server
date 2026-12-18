@@ -50,7 +50,7 @@ func traceAnalysisHandler(params api.PromptHandlerParams) (*api.PromptCallResult
 
 	klogutil.FromContext(params.Context).Info("Starting trace analysis prompt...", "namespace", namespace, "service", service)
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}

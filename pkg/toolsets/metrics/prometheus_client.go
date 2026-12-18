@@ -49,7 +49,7 @@ func getPromClient(params api.ToolHandlerParams) (prometheus.Loader, func(), err
 		return nil, nil, err
 	}
 
-	target, err := cfg.backendPolicy(cfg.PrometheusURL, params.Config.RequireTLS.Get()).Resolve(&backend.URLRef{URL: cfg.PrometheusURL})
+	target, err := cfg.backendPolicy(cfg.PrometheusURL, params.Config.RequireTLS.Get()).Resolve(params.Context, &backend.URLRef{URL: cfg.PrometheusURL})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -111,7 +111,7 @@ func getAlertmanagerClient(params api.ToolHandlerParams) (alertmanager.Loader, f
 		return nil, nil, err
 	}
 
-	target, err := cfg.backendPolicy(alertmanagerURL, params.Config.RequireTLS.Get()).Resolve(&backend.URLRef{URL: alertmanagerURL})
+	target, err := cfg.backendPolicy(alertmanagerURL, params.Config.RequireTLS.Get()).Resolve(params.Context, &backend.URLRef{URL: alertmanagerURL})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -37,7 +37,7 @@ func serviceURLSchemes(requireTLS bool) []string {
 
 // internalServices builds candidate in-cluster Service references for a Kiali CR.
 // Prefer values from status/spec; fall back to CR metadata and Kiali defaults.
-func internalServices(cr *KialiCR, requireTLS bool) []backend.ServiceRef {
+func internalServices(ctx context.Context, cr *KialiCR, requireTLS bool) []backend.ServiceRef {
 	if cr == nil {
 		return nil
 	}
@@ -58,6 +58,11 @@ func internalServices(cr *KialiCR, requireTLS bool) []backend.ServiceRef {
 		port = defaultKialiPort
 	}
 	if port > 65535 {
+		klogutil.LogWarn(klogutil.FromContext(ctx),
+			"Skipping Kiali CR Service discovery: invalid server port",
+			klogutil.Field("namespace", cr.Namespace),
+			klogutil.Field("name", cr.Name),
+			klogutil.Field("port", port))
 		return nil
 	}
 
@@ -163,7 +168,7 @@ func discoverAndValidateInternalService(ctx context.Context, inspector api.Clust
 	requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()
 	candidates := make([]backend.ServiceRef, 0, len(crs)*2)
 	for _, cr := range crs {
-		candidates = append(candidates, internalServices(cr, requireTLS)...)
+		candidates = append(candidates, internalServices(ctx, cr, requireTLS)...)
 	}
 	service, ok := probeCandidateServices(ctx, candidates, kialiCfg, serverCfg, bearerToken)
 	if ok {

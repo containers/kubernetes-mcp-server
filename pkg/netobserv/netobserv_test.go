@@ -175,6 +175,29 @@ func (s *NetObservSuite) TestExecuteGet() {
 	})
 }
 
+func (s *NetObservSuite) TestExecuteGetIgnoresEndpointFragments() {
+	s.MockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.RequestURI))
+	}))
+	s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
+		[toolset_configs.netobserv]
+		url = "%s/base"
+		insecure = true
+	`, s.MockServer.Config().Host))))
+	client := s.mustNewClient()
+
+	for _, path := range []string{"/api/test", "/api/test%23literal"} {
+		s.Run(path, func() {
+			body, err := client.ExecuteGet(s.T().Context(), path+"#ignored", map[string]any{"namespace": "value#literal"})
+			s.Require().NoError(err)
+			received, err := url.ParseRequestURI(body)
+			s.Require().NoError(err)
+			s.Equal("/base"+path, received.EscapedPath())
+			s.Equal("value#literal", received.Query().Get("namespace"))
+		})
+	}
+}
+
 func (s *NetObservSuite) TestExecuteGetAccept_csv() {
 	var seenAccept string
 	s.MockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -312,6 +335,46 @@ func (s *NetObservSuite) TestExecuteGet_rejectsRedirects() {
 	_, err := client.ExecuteGet(s.T().Context(), "/api/loki/flow/records", nil)
 	s.Require().Error(err)
 	s.ErrorContains(err, "redirects are not allowed")
+}
+
+func (s *NetObservSuite) TestSynthesizedURLMatchesClientTransport() {
+	for _, tc := range []struct {
+		name        string
+		isOpenShift bool
+		insecure    bool
+		scheme      string
+	}{
+		{name: "Kubernetes defaults to HTTPS", scheme: "https"},
+		{name: "Kubernetes permits HTTP explicitly", insecure: true, scheme: "http"},
+		{name: "OpenShift defaults to HTTPS", isOpenShift: true, scheme: "https"},
+		{name: "OpenShift keeps HTTPS with insecure", isOpenShift: true, insecure: true, scheme: "https"},
+	} {
+		s.Run(tc.name, func() {
+			var handler http.Handler = http.NotFoundHandler()
+			if tc.isOpenShift {
+				handler = test.NewInOpenShiftHandler()
+			}
+			apiServer := httptest.NewServer(handler)
+			defer apiServer.Close()
+			dc, err := discovery.NewDiscoveryClientForConfig(&rest.Config{Host: apiServer.URL})
+			s.Require().NoError(err)
+			cfg, err := config.ReadToml(s.T().Context(), []byte(fmt.Sprintf(`
+				[toolset_configs.netobserv]
+				insecure = %t
+			`, tc.insecure)), config.WithBaseDefault())
+			s.Require().NoError(err)
+			client, err := NewNetObserv(s.T().Context(), cfg, &rest.Config{}, dc)
+			s.Require().NoError(err)
+			want := tc.scheme + "://netobserv-plugin.netobserv.svc.cluster.local:9001"
+			s.Equal(want, client.target.URL())
+			ext, ok := cfg.GetToolsetConfig(ToolsetConfigKey)
+			s.Require().True(ok)
+			s.Equal(want, ext.(*Config).ResolvedURL(tc.isOpenShift))
+			if !tc.insecure {
+				s.Equal(want, DefaultPluginURL(tc.isOpenShift))
+			}
+		})
+	}
 }
 
 func (s *NetObservSuite) TestNewNetObserv_openShiftTargetUsesHTTPSURL() {

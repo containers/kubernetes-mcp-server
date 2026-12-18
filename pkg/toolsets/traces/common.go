@@ -81,7 +81,7 @@ func resolveTempoTarget(params api.ToolHandlerParams) (backend.Target, string, e
 	cfg := getToolsetConfig(params)
 	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
 	if cfg.TempoURL != "" {
-		target, err := policy.Resolve(&backend.URLRef{URL: cfg.TempoURL})
+		target, err := policy.Resolve(params.Context, &backend.URLRef{URL: cfg.TempoURL})
 		return target, "", err
 	}
 
@@ -115,7 +115,7 @@ func resolveTempoTarget(params api.ToolHandlerParams) (backend.Target, string, e
 		return backend.Target{}, "", err
 	}
 
-	target, err := policy.Resolve(instance.Reference())
+	target, err := policy.Resolve(params.Context, instance.Reference())
 	return target, tenant, err
 }
 

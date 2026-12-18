@@ -13,12 +13,12 @@ import (
 
 type ToolsetConfigSuite struct {
 	ConfigFileSuite
-	originalToolsetConfigRegistry *extendedConfigRegistry
+	originalToolsetConfigRegistry *extendedConfigRegistry[ExtendedConfig]
 }
 
 func (s *ToolsetConfigSuite) SetupTest() {
 	s.originalToolsetConfigRegistry = toolsetConfigRegistry
-	toolsetConfigRegistry = newExtendedConfigRegistry()
+	toolsetConfigRegistry = newExtendedConfigRegistry[ExtendedConfig]()
 }
 
 func (s *ToolsetConfigSuite) TearDownTest() {

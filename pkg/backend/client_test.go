@@ -44,7 +44,7 @@ func certificatePEM(server *httptest.Server) []byte {
 
 func (s *ClientSuite) client(server *httptest.Server, basePath, token string) *http.Client {
 	baseURL := server.URL + basePath
-	target, err := (backend.Policy{URL: baseURL}).Resolve(&backend.URLRef{URL: baseURL})
+	target, err := (backend.Policy{URL: baseURL}).Resolve(s.T().Context(), &backend.URLRef{URL: baseURL})
 	s.Require().NoError(err)
 
 	client, err := backend.NewClient(target, token, backend.Options{CAData: certificatePEM(server), Timeout: 5 * time.Second})
@@ -238,7 +238,7 @@ func (s *ClientSuite) TestConcurrentCallerIsolation() {
 func (s *ClientSuite) TestCertificateVerification() {
 	var requests atomic.Int32
 	server := s.server(func(w http.ResponseWriter, _ *http.Request) { requests.Add(1) })
-	target, err := (backend.Policy{URL: server.URL}).Resolve(&backend.URLRef{URL: server.URL})
+	target, err := (backend.Policy{URL: server.URL}).Resolve(s.T().Context(), &backend.URLRef{URL: server.URL})
 	s.Require().NoError(err)
 
 	client, err := backend.NewClient(target, "selected", backend.Options{})
@@ -253,7 +253,7 @@ func (s *ClientSuite) TestCAFile() {
 	server := s.server(echoAuthorization)
 	file := filepath.Join(s.T().TempDir(), "ca.pem")
 	s.Require().NoError(os.WriteFile(file, certificatePEM(server), 0o600))
-	target, err := (backend.Policy{URL: server.URL}).Resolve(&backend.URLRef{URL: server.URL})
+	target, err := (backend.Policy{URL: server.URL}).Resolve(s.T().Context(), &backend.URLRef{URL: server.URL})
 	s.Require().NoError(err)
 
 	client, err := backend.NewClient(target, "selected", backend.Options{CAFiles: []string{file}})
@@ -266,7 +266,7 @@ func (s *ClientSuite) TestCAFile() {
 }
 
 func (s *ClientSuite) TestInvalidClientOptions() {
-	target, err := (backend.Policy{URL: "https://backend.example"}).Resolve(&backend.URLRef{URL: "https://backend.example"})
+	target, err := (backend.Policy{URL: "https://backend.example"}).Resolve(s.T().Context(), &backend.URLRef{URL: "https://backend.example"})
 	s.Require().NoError(err)
 
 	for _, options := range []backend.Options{
@@ -320,7 +320,7 @@ func (s *ClientSuite) TestExplicitInsecurePolicy() {
 			}
 			defer server.Close()
 
-			target, err := (backend.Policy{URL: server.URL, AllowInsecure: true}).Resolve(&backend.URLRef{URL: server.URL})
+			target, err := (backend.Policy{URL: server.URL, AllowInsecure: true}).Resolve(s.T().Context(), &backend.URLRef{URL: server.URL})
 			s.Require().NoError(err)
 			client, err := backend.NewClient(target, "selected", backend.Options{})
 			s.Require().NoError(err)

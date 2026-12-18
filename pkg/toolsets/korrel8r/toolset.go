@@ -59,9 +59,9 @@ func (c *Config) getTimeout() time.Duration {
 	return c.Timeout
 }
 
-func (c *Config) resolveTarget() (backend.Target, error) {
+func (c *Config) resolveTarget(ctx context.Context) (backend.Target, error) {
 	endpoint := strings.TrimRight(c.URL, "/")
-	return (backend.Policy{URL: endpoint}).Resolve(&backend.URLRef{URL: endpoint})
+	return (backend.Policy{URL: endpoint}).Resolve(ctx, &backend.URLRef{URL: endpoint})
 }
 
 func (c *Config) ValidateRequireTLS(requireTLS bool) error {
@@ -80,7 +80,7 @@ func (c *Config) Validate() error {
 	if c.Timeout < 0 {
 		return fmt.Errorf("invalid korrel8r timeout %v: must not be negative", c.Timeout)
 	}
-	_, err := c.resolveTarget()
+	_, err := c.resolveTarget(context.Background())
 	return err
 }
 
@@ -282,7 +282,7 @@ func getClient(params api.ToolHandlerParams) (*k8rmcp.Client, func(), error) {
 		return nil, nil, err
 	}
 
-	target, err := cfg.resolveTarget()
+	target, err := cfg.resolveTarget(params.Context)
 	if err != nil {
 		return nil, nil, err
 	}

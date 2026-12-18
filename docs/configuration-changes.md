@@ -1,4 +1,9 @@
 # Configuration Changes
+- [Backend connection changes](#backend-connection-changes)
+  - [Endpoints and namespace access](#endpoints-and-namespace-access)
+  - [HTTP and certificate verification](#http-and-certificate-verification)
+  - [NetObserv discovery](#netobserv-discovery)
+  - [Redirects and URL validation](#redirects-and-url-validation)
 - [Unified configuration surface](#unified-configuration-surface)
   - [Dropped CLI flags](#dropped-cli-flags)
   - [Drop-in directory](#drop-in-directory)
@@ -14,6 +19,79 @@
   - [Target compatibility filters on by default](#target-compatibility-filters-on-by-default)
 
 This document records configuration changes that may require action when upgrading between releases. Add newer release transitions as separate sections so upgrade guidance remains available without cluttering the current [configuration reference](configuration.md).
+
+## Backend connection changes
+
+Backend clients now check where a request is going before attaching a bearer token. Review these settings before upgrading.
+
+### Endpoints and namespace access
+
+| Toolset | Change | What to do |
+|---------|--------|------------|
+| Metrics | The implicit `http://localhost:9090` Prometheus endpoint was removed. Prometheus queries fail without `prometheus_url`. | Set `prometheus_url`. Alertmanager tools still need their own `alertmanager_url`. |
+| Logs and traces | Omitted or empty `allowed_namespaces` now permits no queries against discovered backends. It previously defaulted to `["*"]`. | List the namespaces that host your Loki and Tempo instances. |
+| Korrel8r and alert-management | HTTP endpoints are rejected, even without a bearer token and with `require_tls = false`. They previously allowed HTTP without credentials. Neither toolset has an `insecure` option. | Configure a verified HTTPS endpoint. HTTP URLs fail configuration loading. |
+
+For example:
+
+```toml
+[toolset_configs."observability/metrics"]
+prometheus_url = "https://prometheus.example.com"
+alertmanager_url = "https://alertmanager.example.com"
+
+[toolset_configs."observability/logs"]
+allowed_namespaces = ["openshift-logging"]
+
+[toolset_configs."observability/traces"]
+allowed_namespaces = ["tracing"]
+```
+
+Loki and Tempo instance listing stays cluster-wide, subject to Kubernetes permissions. Listing an instance does not authorize queries against it. A configured `loki_url` or `tempo_url` authorizes that explicit endpoint instead of using discovery.
+
+A standalone `allowed_namespaces = ["*"]` or `["**"]` restores all-namespace access and logs a warning. Anyone controlling an eligible backend in those namespaces may receive the selected bearer token. Prefer namespaces managed by your platform team.
+
+### HTTP and certificate verification
+
+Kiali, NetObserv, logs, traces, and metrics require verified HTTPS by default. To permit HTTP, set the toolset's `insecure = true` and the top-level `require_tls = false`. Setting `require_tls = false` alone does not permit HTTP.
+
+`insecure = true` also disables HTTPS certificate verification. There is no separate setting for allowing HTTP while keeping HTTPS verification enabled. The combination of `require_tls = true` and `insecure = true` is rejected.
+
+Logs, traces, and metrics previously rejected `insecure = true`. They now accept it under the rules above. **When HTTP is allowed, these clients send the selected bearer token over plaintext HTTP. Previously, their HTTP requests omitted the token.** Kiali and NetObserv already sent tokens over HTTP; they now require the explicit opt-in too.
+
+To keep using a local HTTP Prometheus instance, for example:
+
+```toml
+require_tls = false
+
+[toolset_configs."observability/metrics"]
+prometheus_url = "http://localhost:9090"
+insecure = true
+```
+
+For HTTP-only Kiali installations, including Services on port `20001`, set `[toolset_configs.kiali].insecure = true` with top-level `require_tls = false`, or expose a verified HTTPS endpoint. Otherwise HTTP status probes are blocked and Kiali tools may be missing from `tools/list`. See the [Kiali HTTP-only upgrade instructions](KIALI.md#http-only-installations).
+
+### NetObserv discovery
+
+Without an explicit `url`, NetObserv now builds an HTTPS Service URL by default on all clusters. On non-OpenShift clusters, `insecure = true` selects HTTP instead. On OpenShift, the generated URL stays HTTPS.
+
+An HTTPS URL must point at a Service that serves TLS. For an HTTP-only plugin, set `insecure = true` with top-level `require_tls = false`. On OpenShift, also set `url` to the plugin's `http://` endpoint.
+
+FlowCollector detection can fill in the Service name and port, but it cannot authorize a different namespace. The trusted namespace defaults to `netobserv`. For an installation elsewhere, set it explicitly:
+
+```toml
+[toolset_configs.netobserv]
+namespace = "observability"
+```
+
+See [NetObserv configuration](NETOBSERV.md#configuration-reference) for the remaining endpoint settings.
+
+### Redirects and URL validation
+
+Requests must stay within the authorized origin and base path. Redirects, including same-origin HTTPS redirects, are rejected. Configure the final API endpoint directly.
+
+Configured backend URLs containing userinfo (`user:password@host`), query strings, or fragments now fail configuration loading. Invalid ports and ambiguous paths are rejected too. Valid base paths are still supported. Query parameters belong on individual API requests, not on the configured base URL.
+
+A configured CA file that cannot be read or parsed causes the connection to fail; the client does not continue without it.
 
 ## Unified configuration surface
 

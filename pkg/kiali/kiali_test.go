@@ -35,7 +35,7 @@ func (s *KialiSuite) TearDownTest() {
 }
 
 func (s *KialiSuite) mustNewKiali() *Kiali {
-	k, err := NewKiali(s.Config, s.MockServer.Config())
+	k, err := NewKiali(s.T().Context(), s.Config, s.MockServer.Config())
 	s.Require().NoError(err)
 	return k
 }
@@ -46,13 +46,13 @@ func (s *KialiSuite) TestBackendLimitRequiresConfig() {
 }
 
 func (s *KialiSuite) TestNewKiali_NilConfig() {
-	k, err := NewKiali(nil, s.MockServer.Config())
+	k, err := NewKiali(s.T().Context(), nil, s.MockServer.Config())
 	s.Nil(k)
 	s.ErrorContains(err, "config is required")
 }
 
 func (s *KialiSuite) TestNewKiali_NilRestConfig() {
-	k, err := NewKiali(s.Config, nil)
+	k, err := NewKiali(s.T().Context(), s.Config, nil)
 	s.Nil(k)
 	s.ErrorContains(err, "kubernetes rest config is required")
 }
@@ -83,7 +83,7 @@ func (s *KialiSuite) TestNewKiali_BearerTokenFromFile() {
 	tokenFile := s.T().TempDir() + "/token"
 	s.Require().NoError(os.WriteFile(tokenFile, []byte("file-sa-token\n"), 0o600))
 	restCfg := &rest.Config{BearerTokenFile: tokenFile}
-	k, err := NewKiali(s.Config, restCfg)
+	k, err := NewKiali(s.T().Context(), s.Config, restCfg)
 	s.Require().NoError(err)
 	s.Equal("file-sa-token", k.bearerToken)
 }
@@ -172,7 +172,7 @@ func (s *KialiSuite) TestNewKiali_ReauthorizesDiscoveredService() {
 		allowed_namespaces = ["new-scope"]
 	`)))
 
-	_, err := NewKiali(s.Config, s.MockServer.Config())
+	_, err := NewKiali(s.T().Context(), s.Config, s.MockServer.Config())
 	s.ErrorContains(err, `namespace "old-scope" is not explicitly trusted`)
 }
 
@@ -271,7 +271,7 @@ func (s *KialiSuite) TestValidateAndGetURL() {
 		})
 	})
 
-	s.Run("Preserves fragment in endpoint", func() {
+	s.Run("Drops fragment in endpoint", func() {
 		s.Config = test.Must(config.ReadToml(s.T().Context(), []byte(`
 			[toolset_configs.kiali]
 			url = "https://kiali.example/"
@@ -284,7 +284,7 @@ func (s *KialiSuite) TestValidateAndGetURL() {
 		u, err := url.Parse(full)
 		s.Require().NoError(err, "Expected to parse full URL")
 		s.Equal("/api/path", u.Path, "Unexpected path in parsed URL")
-		s.Equal("section", u.Fragment, "Unexpected fragment in parsed URL")
+		s.Empty(u.Fragment, "Endpoint fragments must not be included in request URLs")
 	})
 }
 

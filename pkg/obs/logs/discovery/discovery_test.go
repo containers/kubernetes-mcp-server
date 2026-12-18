@@ -31,7 +31,7 @@ func TestGatewayService(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.mode+"/"+tt.stack, func(t *testing.T) {
-			target, err := (backend.Policy{AllowedNamespaces: []string{tt.namespace}, AllowInsecure: true}).Resolve(GatewayService(tt.namespace, tt.stack, tt.mode))
+			target, err := (backend.Policy{AllowedNamespaces: []string{tt.namespace}, AllowInsecure: true}).Resolve(t.Context(), GatewayService(tt.namespace, tt.stack, tt.mode))
 			if err != nil {
 				t.Fatal(err)
 			}

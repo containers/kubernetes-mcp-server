@@ -60,7 +60,7 @@ func (s *BackendSuite) TestTransportSettings() {
 
 			cfg := s.config(server.URL, test.insecure, "")
 			cfg.RequireTLS.SetForTest(test.requireTLS)
-			client, err := kiali.NewKiali(cfg, &rest.Config{BearerToken: "selected"})
+			client, err := kiali.NewKiali(s.T().Context(), cfg, &rest.Config{BearerToken: "selected"})
 			if !test.allowed {
 				s.Error(err)
 				s.Zero(requests.Load())
@@ -91,7 +91,7 @@ func (s *BackendSuite) TestVerifiedTLSUsesDerivedCredential() {
 	s.Require().NoError(os.WriteFile(file, ca, 0o600))
 	cfg := s.config(server.URL, false, file)
 	cfg.RequireTLS.SetForTest(true)
-	client, err := kiali.NewKiali(cfg, &rest.Config{BearerToken: "exchanged"})
+	client, err := kiali.NewKiali(s.T().Context(), cfg, &rest.Config{BearerToken: "exchanged"})
 	s.Require().NoError(err)
 	ctx := context.WithValue(s.T().Context(), kubernetes.OAuthAuthorizationHeader, "Bearer incoming")
 
@@ -99,6 +99,23 @@ func (s *BackendSuite) TestVerifiedTLSUsesDerivedCredential() {
 	_, err = client.ExecuteRequest(ctx, "/api/test", nil)
 	s.NoError(err)
 	s.Equal(int32(2), matched.Load())
+}
+
+func (s *BackendSuite) TestEndpointFragmentsAreIgnored() {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.RequestURI))
+	}))
+	defer server.Close()
+	client, err := kiali.NewKiali(s.T().Context(), s.config(server.URL+"/base", true, ""), &rest.Config{})
+	s.Require().NoError(err)
+
+	for _, path := range []string{"/api/test", "/api/test%23literal"} {
+		s.Run(path, func() {
+			body, err := client.ExecuteRequest(s.T().Context(), path+"?filter=value%23literal#ignored", nil)
+			s.Require().NoError(err)
+			s.Equal("/base"+path+"?filter=value%23literal", body)
+		})
+	}
 }
 
 func (s *BackendSuite) TestBothRequestPathsRejectRedirects() {
@@ -111,7 +128,7 @@ func (s *BackendSuite) TestBothRequestPathsRejectRedirects() {
 		http.Redirect(w, r, other.URL+"/api/status", http.StatusTemporaryRedirect)
 	}))
 	defer server.Close()
-	client, err := kiali.NewKiali(s.config(server.URL, true, ""), &rest.Config{BearerToken: "selected"})
+	client, err := kiali.NewKiali(s.T().Context(), s.config(server.URL, true, ""), &rest.Config{BearerToken: "selected"})
 	s.Require().NoError(err)
 
 	s.False(client.Available(s.T().Context()))
@@ -128,7 +145,7 @@ func (s *BackendSuite) TestInvalidCAFailsClosed() {
 	defer server.Close()
 	file := filepath.Join(s.T().TempDir(), "ca.pem")
 	s.Require().NoError(os.WriteFile(file, []byte("invalid CA"), 0o600))
-	client, err := kiali.NewKiali(s.config(server.URL, false, file), &rest.Config{BearerToken: "selected"})
+	client, err := kiali.NewKiali(s.T().Context(), s.config(server.URL, false, file), &rest.Config{BearerToken: "selected"})
 	s.Require().NoError(err)
 
 	s.False(client.Available(s.T().Context()))

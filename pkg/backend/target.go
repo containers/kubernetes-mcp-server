@@ -8,6 +8,7 @@
 package backend
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/url"
@@ -32,6 +33,7 @@ type Policy struct {
 	// AllowInsecure permits HTTP and disables HTTPS certificate verification.
 	AllowInsecure bool
 	// ClusterDomain is the cluster's DNS domain, supplied by trusted configuration.
+	// A domain attached to the resolution context takes precedence.
 	// It defaults to cluster.local when empty.
 	ClusterDomain string
 }
@@ -79,11 +81,12 @@ func (t Target) URL() string {
 }
 
 // Resolve authorizes a typed candidate and returns its destination-bound target.
-func (p Policy) Resolve(ref Reference) (Target, error) {
+func (p Policy) Resolve(ctx context.Context, ref Reference) (Target, error) {
 	if ref == nil {
 		return Target{}, fmt.Errorf("backend reference is required")
 	}
 
+	p.ClusterDomain = ClusterDomain(ctx, p.ClusterDomain)
 	u, err := ref.resolve(p)
 	if err != nil {
 		return Target{}, err
@@ -218,6 +221,14 @@ func (p Policy) authorizeTarget(u *url.URL) (Target, error) {
 	}
 
 	return Target{base: u, allowInsecure: p.AllowInsecure}, nil
+}
+
+// ValidateConfiguredURL checks a configured backend base URL using the same
+// structural rules as target resolution. It does not authorize transport settings
+// or perform network requests. Callers may skip it for unset optional URLs.
+func ValidateConfiguredURL(raw string) error {
+	_, err := parseBaseURL(raw)
+	return err
 }
 
 func parseBaseURL(raw string) (*url.URL, error) {

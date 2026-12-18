@@ -10,34 +10,37 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-type ExtendedConfigParser func(ctx context.Context, primitive toml.Primitive, md toml.MetaData) (ExtendedConfig, error)
+type extendedConfigParser[T ExtendedConfig] func(ctx context.Context, primitive toml.Primitive, md toml.MetaData) (T, error)
+
+type ExtendedConfigParser = extendedConfigParser[ExtendedConfig]
+type ProviderConfigParser = extendedConfigParser[ProviderConfig]
 
 type contextualExtendedConfig interface {
 	ValidateWithContext(context.Context) error
 }
 
-type extendedConfigRegistry struct {
-	parsers map[string]ExtendedConfigParser
+type extendedConfigRegistry[T ExtendedConfig] struct {
+	parsers map[string]extendedConfigParser[T]
 }
 
-func newExtendedConfigRegistry() *extendedConfigRegistry {
-	return &extendedConfigRegistry{
-		parsers: make(map[string]ExtendedConfigParser),
+func newExtendedConfigRegistry[T ExtendedConfig]() *extendedConfigRegistry[T] {
+	return &extendedConfigRegistry[T]{
+		parsers: make(map[string]extendedConfigParser[T]),
 	}
 }
 
-func (r *extendedConfigRegistry) register(name string, parser ExtendedConfigParser) {
+func (r *extendedConfigRegistry[T]) register(name string, parser extendedConfigParser[T]) {
 	if _, exists := r.parsers[name]; exists {
 		panic("extended config parser already registered for name: " + name)
 	}
 	r.parsers[name] = parser
 }
 
-func (r *extendedConfigRegistry) parseMaps(ctx context.Context, table string, configs map[string]any) (map[string]ExtendedConfig, error) {
+func (r *extendedConfigRegistry[T]) parseMaps(ctx context.Context, table string, configs map[string]any) (map[string]T, error) {
 	if len(configs) == 0 {
-		return make(map[string]ExtendedConfig), nil
+		return make(map[string]T), nil
 	}
-	parsedConfigs := make(map[string]ExtendedConfig, len(configs))
+	parsedConfigs := make(map[string]T, len(configs))
 
 	for name, raw := range configs {
 		parser, ok := r.parsers[name]
@@ -61,7 +64,7 @@ func (r *extendedConfigRegistry) parseMaps(ctx context.Context, table string, co
 			}
 		}
 
-		if contextual, ok := extendedConfig.(contextualExtendedConfig); ok {
+		if contextual, ok := ExtendedConfig(extendedConfig).(contextualExtendedConfig); ok {
 			err = contextual.ValidateWithContext(ctx)
 		} else {
 			err = extendedConfig.Validate()
@@ -140,6 +143,14 @@ func tomlFields(v any) map[string]reflect.Type {
 		tag := sf.Tag.Get("toml")
 		name, _, _ := strings.Cut(tag, ",")
 		if name == "-" {
+			continue
+		}
+		if sf.Anonymous && name == "" && derefType(sf.Type).Kind() == reflect.Struct {
+			for key, fieldType := range tomlFields(reflect.New(derefType(sf.Type)).Interface()) {
+				if _, exists := out[key]; !exists {
+					out[key] = fieldType
+				}
+			}
 			continue
 		}
 		if name == "" {

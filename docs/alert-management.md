@@ -21,6 +21,11 @@ Kubernetes REST configuration CA data/files, and the mounted OpenShift service
 CA are combined. HTTP and insecure TLS are rejected. Requests are bound to the
 configured origin and base path; all redirects are rejected.
 
+An HTTP `management_api_url` is rejected when configuration loads, even with
+`require_tls = false`. There is no `insecure` option for this toolset. See
+[Backend connection changes](configuration-changes.md#backend-connection-changes)
+for upgrade steps.
+
 `read_only = true` exposes only list and preview tools. To register write tools,
 set `read_only = false`; `disable_destructive = true` additionally hides rule
 update/delete and silence deletion. The backend still enforces caller RBAC.

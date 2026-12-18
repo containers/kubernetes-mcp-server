@@ -156,7 +156,7 @@ func getManagementClient(params api.ToolHandlerParams) (*managementClient, func(
 		return nil, nil, err
 	}
 
-	target, err := (backend.Policy{URL: baseURL}).Resolve(&backend.URLRef{URL: baseURL})
+	target, err := (backend.Policy{URL: baseURL}).Resolve(params.Context, &backend.URLRef{URL: baseURL})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -44,7 +44,7 @@ func bearerTokenFromRESTConfig(restConfig *rest.Config) string {
 }
 
 // NewKiali creates a new Kiali instance
-func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
+func NewKiali(ctx context.Context, cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("config is required")
 	}
@@ -64,9 +64,9 @@ func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 	var target backend.Target
 	var err error
 	if policy.URL != "" {
-		target, err = policy.Resolve(&backend.URLRef{URL: policy.URL})
+		target, err = policy.Resolve(ctx, &backend.URLRef{URL: policy.URL})
 	} else if service := getDiscoveredService(); service != nil {
-		target, err = policy.Resolve(service)
+		target, err = policy.Resolve(ctx, service)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("resolve Kiali backend: %w", err)
@@ -76,7 +76,7 @@ func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 }
 
 func backendPolicy(kialiCfg *Config, serverCfg *config.Config) backend.Policy {
-	policy := backend.Policy{AllowedNamespaces: kialiCfg.URLDiscoveryNamespaces()}
+	policy := backend.Policy{AllowedNamespaces: urlDiscoveryNamespaces(kialiCfg)}
 	if kialiCfg != nil {
 		policy.URL = strings.TrimSpace(kialiCfg.Url)
 		requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()
@@ -109,7 +109,7 @@ func (k *Kiali) validateAndGetURL(endpoint string) (string, error) {
 		return k.target.URL(), nil
 	}
 
-	// Parse the endpoint to extract path, query, and fragment
+	// Parse the endpoint path and query; fragments are not part of HTTP requests.
 	endpoint = strings.TrimSpace(endpoint)
 	endpointURL, err := url.Parse(endpoint)
 	if err != nil {
@@ -132,7 +132,6 @@ func (k *Kiali) validateAndGetURL(endpoint string) (string, error) {
 	}
 
 	u.RawQuery = endpointURL.RawQuery
-	u.Fragment = endpointURL.Fragment
 
 	return u.String(), nil
 }

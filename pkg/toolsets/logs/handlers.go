@@ -8,6 +8,7 @@ import (
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/backend"
+	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/prometheus/common/model"
 
@@ -153,8 +154,11 @@ func listInstancesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
 	for _, instance := range instances {
 		url := ""
-		if target, err := policy.Resolve(instance.Reference()); err == nil {
+		if target, err := policy.Resolve(params.Context, instance.Reference()); err == nil {
 			url = target.URL()
+		} else {
+			klogutil.FromContext(params.Context).V(1).Info("Loki instance backend URL rejected",
+				"namespace", instance.Namespace, "name", instance.Name, "error", err)
 		}
 		output = append(output, LokiInstance{
 			LokiNamespace: instance.Namespace,
@@ -240,7 +244,7 @@ func resolveLokiTarget(params api.ToolHandlerParams) (backend.Target, error) {
 	cfg := GetConfig(params)
 	policy := cfg.backendPolicy(params.Config.RequireTLS.Get())
 	if cfg.LokiURL != "" {
-		return policy.Resolve(&backend.URLRef{URL: cfg.LokiURL})
+		return policy.Resolve(params.Context, &backend.URLRef{URL: cfg.LokiURL})
 	}
 
 	p := api.WrapParams(params)
@@ -275,7 +279,7 @@ func resolveLokiTarget(params api.ToolHandlerParams) (backend.Target, error) {
 			return backend.Target{}, err
 		}
 
-		return policy.Resolve(ref)
+		return policy.Resolve(params.Context, ref)
 	}
 
 	return backend.Target{}, errors.New("loki URL not configured; set loki_url/--loki-url/LOKI_URL or provide lokiNamespace and lokiName")

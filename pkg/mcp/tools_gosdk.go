@@ -8,6 +8,7 @@ import (
 	"maps"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/confirmation"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/containers/kubernetes-mcp-server/pkg/mcplog" //nolint:staticcheck // MCP logging deprecated (SEP-2577)
@@ -99,6 +100,13 @@ func ServerToolToGoSdkTool(s *Server, tool api.ServerTool) (*mcp.Tool, mcp.ToolH
 
 		// get the correct derived Kubernetes client for the target specified in the request
 		cluster := toolCallRequest.GetString(s.p.GetTargetParameterName(), s.p.GetDefaultTarget())
+		domain := cfg.DefaultClusterDomain.Get()
+		if providerCfg, ok := cfg.GetProviderConfig(kubernetes.ResolveProviderStrategy(cfg.Config)); ok {
+			if override := providerCfg.GetTargetDomain(cluster); override != "" {
+				domain = override
+			}
+		}
+		ctx = backend.WithClusterDomain(ctx, domain)
 		params, err := newHandlerParams(s, ctx, cfg, api.ToolCallRequest(toolCallRequest), cluster)
 		if err != nil {
 			if errors.Is(err, kubernetes.ErrUnknownTarget) {

@@ -32,7 +32,7 @@ func (s *DiscoverySuite) TestDiscoveredServiceEndpoints() {
 	policy := backend.Policy{AllowedNamespaces: []string{"tracing"}, AllowInsecure: true}
 	for _, instance := range instances {
 		s.Run(instance.Name, func() {
-			target, err := policy.Resolve(instance.Reference())
+			target, err := policy.Resolve(s.T().Context(), instance.Reference())
 			s.Require().NoError(err)
 			s.Equal(expected[instance.Name], target.URL())
 		})

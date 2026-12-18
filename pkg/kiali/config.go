@@ -61,8 +61,8 @@ func (c *Config) Validate() error {
 		}
 		return c.validateAllowedNamespaces()
 	}
-	if u, err := url.Parse(c.Url); err != nil || u.Scheme == "" || u.Host == "" {
-		return errors.New("url must be a valid URL")
+	if err := backend.ValidateConfiguredURL(c.Url); err != nil {
+		return fmt.Errorf("url must be a valid URL: %w", err)
 	}
 	u, _ := url.Parse(c.Url)
 	if strings.EqualFold(u.Scheme, "https") && !c.Insecure && strings.TrimSpace(c.CertificateAuthority) == "" {

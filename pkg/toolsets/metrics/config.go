@@ -84,6 +84,17 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("invalid auth_mode: %q (valid options: %q, %q)", c.AuthMode, auth.AuthModeHeader, auth.AuthModeKubeConfig)
 	}
 
+	if c.PrometheusURL != "" {
+		if err := backend.ValidateConfiguredURL(c.PrometheusURL); err != nil {
+			return fmt.Errorf("prometheus_url: %w", err)
+		}
+	}
+	if c.AlertmanagerURL != "" {
+		if err := backend.ValidateConfiguredURL(c.AlertmanagerURL); err != nil {
+			return fmt.Errorf("alertmanager_url: %w", err)
+		}
+	}
+
 	if _, err := c.GetGuardrails(); err != nil {
 		return err
 	}

@@ -30,7 +30,7 @@ func kialiTestConfig(url string) *config.Config {
 }
 
 func testKialiClient(t *testing.T, cfg *config.Config) *Kiali {
-	k, err := NewKiali(cfg, &rest.Config{})
+	k, err := NewKiali(t.Context(), cfg, &rest.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

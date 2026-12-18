@@ -23,7 +23,7 @@ func (s *TargetSuite) TestConfiguredURL() {
 		"https://BACKEND.example:443/api/",
 	} {
 		s.Run(candidate, func() {
-			target, err := policy.Resolve(&backend.URLRef{URL: candidate})
+			target, err := policy.Resolve(s.T().Context(), &backend.URLRef{URL: candidate})
 			s.Require().NoError(err)
 			s.Equal(policy.URL, target.URL())
 		})
@@ -45,13 +45,13 @@ func (s *TargetSuite) TestConfiguredURLRejectsDifferentRecipients() {
 		"https://loki.monitoring.svc.cluster.local:8080/api",
 	} {
 		s.Run(candidate, func() {
-			_, err := policy.Resolve(&backend.URLRef{URL: candidate})
+			_, err := policy.Resolve(s.T().Context(), &backend.URLRef{URL: candidate})
 			s.ErrorContains(err, "does not match")
 		})
 	}
 
 	s.Run("explicit URL takes precedence over namespace policy", func() {
-		_, err := policy.Resolve(&backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080})
+		_, err := policy.Resolve(s.T().Context(), &backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080})
 		s.ErrorContains(err, "explicitly configured URL")
 	})
 }
@@ -77,18 +77,18 @@ func (s *TargetSuite) TestRejectsInvalidURLs() {
 		"https://backend.example/api//other",
 	} {
 		s.Run(candidate, func() {
-			_, err := (backend.Policy{URL: candidate}).Resolve(&backend.URLRef{URL: candidate})
+			_, err := (backend.Policy{URL: candidate}).Resolve(s.T().Context(), &backend.URLRef{URL: candidate})
 			s.Error(err)
 		})
 	}
 
 	s.Run("URL needs operator policy", func() {
-		_, err := (backend.Policy{}).Resolve(&backend.URLRef{URL: "https://backend.example/api"})
+		_, err := (backend.Policy{}).Resolve(s.T().Context(), &backend.URLRef{URL: "https://backend.example/api"})
 		s.ErrorContains(err, "explicitly configured URL policy")
 	})
 
 	s.Run("parse errors redact credentials", func() {
-		_, err := (backend.Policy{URL: "https://backend.example"}).Resolve(&backend.URLRef{URL: "https://user:secret@backend.example:invalid"})
+		_, err := (backend.Policy{URL: "https://backend.example"}).Resolve(s.T().Context(), &backend.URLRef{URL: "https://user:secret@backend.example:invalid"})
 		s.Require().Error(err)
 		s.NotContains(err.Error(), "secret")
 	})
@@ -98,26 +98,26 @@ func (s *TargetSuite) TestDiscoveredService() {
 	service := backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080, BasePath: "/api/logs/v1"}
 
 	s.Run("standard cluster domain", func() {
-		target, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}}).Resolve(&service)
+		target, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}}).Resolve(s.T().Context(), &service)
 		s.Require().NoError(err)
 		s.Equal("https://loki.monitoring.svc.cluster.local:8080/api/logs/v1", target.URL())
 	})
 
 	s.Run("custom cluster domain", func() {
-		target, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}, ClusterDomain: "cluster.example"}).Resolve(&service)
+		target, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}, ClusterDomain: "cluster.example"}).Resolve(s.T().Context(), &service)
 		s.Require().NoError(err)
 		s.Equal("https://loki.monitoring.svc.cluster.example:8080/api/logs/v1", target.URL())
 	})
 
 	for _, namespaces := range [][]string{nil, {}, {"other"}, {"*", "other"}} {
 		s.Run("requires explicitly trusted namespace", func() {
-			_, err := (backend.Policy{AllowedNamespaces: namespaces}).Resolve(&service)
+			_, err := (backend.Policy{AllowedNamespaces: namespaces}).Resolve(s.T().Context(), &service)
 			s.ErrorContains(err, "not explicitly trusted")
 		})
 	}
 	for _, wildcard := range []string{"*", "**"} {
 		s.Run("explicit wildcard "+wildcard, func() {
-			target, err := (backend.Policy{AllowedNamespaces: []string{wildcard}}).Resolve(&service)
+			target, err := (backend.Policy{AllowedNamespaces: []string{wildcard}}).Resolve(s.T().Context(), &service)
 			s.Require().NoError(err)
 			s.Equal("https://loki.monitoring.svc.cluster.local:8080/api/logs/v1", target.URL())
 		})
@@ -126,7 +126,7 @@ func (s *TargetSuite) TestDiscoveredService() {
 	s.Run("authorizes destination namespace", func() {
 		redirected := service
 		redirected.Namespace = "attacker"
-		_, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}}).Resolve(&redirected)
+		_, err := (backend.Policy{AllowedNamespaces: []string{"monitoring"}}).Resolve(s.T().Context(), &redirected)
 		s.ErrorContains(err, "not explicitly trusted")
 	})
 }
@@ -145,14 +145,39 @@ func (s *TargetSuite) TestRejectsInvalidServiceReferences() {
 		{Name: "loki", Namespace: "monitoring", Port: 8080, Scheme: "file"},
 	} {
 		s.Run("invalid Service reference", func() {
-			_, err := policy.Resolve(&service)
+			_, err := policy.Resolve(s.T().Context(), &service)
 			s.Error(err)
 		})
 	}
 
 	s.Run("invalid cluster domain", func() {
 		policy.ClusterDomain = "cluster.local@attacker.example"
-		_, err := policy.Resolve(&backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080})
+		_, err := policy.Resolve(s.T().Context(), &backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080})
+		s.ErrorContains(err, "invalid cluster DNS domain")
+	})
+}
+
+func (s *TargetSuite) TestContextClusterDomain() {
+	policy := backend.Policy{AllowedNamespaces: []string{"monitoring"}, ClusterDomain: "default.example"}
+	service := &backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080}
+
+	for _, domain := range []string{"cluster-a.example", "cluster-b.example", ""} {
+		s.Run("domain "+domain, func() {
+			ctx := backend.WithClusterDomain(s.T().Context(), domain)
+			target, err := policy.Resolve(ctx, service)
+			s.Require().NoError(err)
+			want := domain
+			if want == "" {
+				want = "default.example"
+			}
+			s.Equal("https://loki.monitoring.svc."+want+":8080", target.URL())
+			s.Equal("default.example", policy.ClusterDomain, "resolution must not mutate the shared policy")
+		})
+	}
+
+	s.Run("rejects invalid contextual domain", func() {
+		ctx := backend.WithClusterDomain(s.T().Context(), "cluster.local@attacker.example")
+		_, err := policy.Resolve(ctx, service)
 		s.ErrorContains(err, "invalid cluster DNS domain")
 	})
 }
@@ -165,7 +190,7 @@ func (s *TargetSuite) TestKialiURLInjectionRegressions() {
 		s.Run("instance name "+name, func() {
 			candidate := service
 			candidate.Name = name
-			_, err := policy.Resolve(&candidate)
+			_, err := policy.Resolve(s.T().Context(), &candidate)
 			s.ErrorContains(err, "invalid backend Service name or namespace")
 		})
 	}
@@ -174,7 +199,7 @@ func (s *TargetSuite) TestKialiURLInjectionRegressions() {
 		s.Run("namespace "+namespace, func() {
 			candidate := service
 			candidate.Namespace = namespace
-			_, err := policy.Resolve(&candidate)
+			_, err := policy.Resolve(s.T().Context(), &candidate)
 			s.ErrorContains(err, "invalid backend Service name or namespace")
 		})
 	}
@@ -183,7 +208,7 @@ func (s *TargetSuite) TestKialiURLInjectionRegressions() {
 		s.Run("web root "+root, func() {
 			candidate := service
 			candidate.BasePath = root
-			_, err := policy.Resolve(&candidate)
+			_, err := policy.Resolve(s.T().Context(), &candidate)
 			s.Error(err)
 		})
 	}
@@ -191,28 +216,28 @@ func (s *TargetSuite) TestKialiURLInjectionRegressions() {
 
 func (s *TargetSuite) TestHTTPRequiresExplicitPermission() {
 	address := "http://backend.example/api"
-	_, err := (backend.Policy{URL: address}).Resolve(&backend.URLRef{URL: address})
+	_, err := (backend.Policy{URL: address}).Resolve(s.T().Context(), &backend.URLRef{URL: address})
 	s.ErrorContains(err, "insecure transport permission")
 
 	policy := backend.Policy{URL: address, AllowInsecure: true}
-	target, err := policy.Resolve(&backend.URLRef{URL: "http://backend.example:80/api"})
+	target, err := policy.Resolve(s.T().Context(), &backend.URLRef{URL: "http://backend.example:80/api"})
 	s.Require().NoError(err)
 	s.Equal(address, target.URL())
 
 	service := backend.ServiceRef{Name: "loki", Namespace: "monitoring", Port: 8080, Scheme: "http"}
 	policy = backend.Policy{AllowedNamespaces: []string{"monitoring"}}
-	_, err = policy.Resolve(&service)
+	_, err = policy.Resolve(s.T().Context(), &service)
 	s.ErrorContains(err, "insecure transport permission")
 
 	policy.AllowInsecure = true
-	target, err = policy.Resolve(&service)
+	target, err = policy.Resolve(s.T().Context(), &service)
 	s.Require().NoError(err)
 	s.Equal("http://loki.monitoring.svc.cluster.local:8080", target.URL())
 }
 
 func (s *TargetSuite) TestNilReferences() {
 	for _, ref := range []backend.Reference{nil, (*backend.URLRef)(nil), (*backend.ServiceRef)(nil), (*backend.RouteRef)(nil)} {
-		_, err := (backend.Policy{}).Resolve(ref)
+		_, err := (backend.Policy{}).Resolve(s.T().Context(), ref)
 		s.ErrorContains(err, "reference is required")
 	}
 }
@@ -220,21 +245,21 @@ func (s *TargetSuite) TestNilReferences() {
 func (s *TargetSuite) TestDiscoveredRoute() {
 	policy := backend.Policy{AllowedNamespaces: []string{"monitoring"}}
 	route := &backend.RouteRef{Namespace: "monitoring", Host: "logs.apps.example", BasePath: "/api/logs/v1"}
-	target, err := policy.Resolve(route)
+	target, err := policy.Resolve(s.T().Context(), route)
 	s.Require().NoError(err)
 	s.Equal("https://logs.apps.example/api/logs/v1", target.URL())
 
 	s.Run("requires trusted namespace", func() {
-		_, err := (backend.Policy{}).Resolve(route)
+		_, err := (backend.Policy{}).Resolve(s.T().Context(), route)
 		s.ErrorContains(err, "not explicitly trusted")
 	})
 	s.Run("explicit URL takes precedence", func() {
-		_, err := (backend.Policy{URL: "https://configured.example", AllowedNamespaces: policy.AllowedNamespaces}).Resolve(route)
+		_, err := (backend.Policy{URL: "https://configured.example", AllowedNamespaces: policy.AllowedNamespaces}).Resolve(s.T().Context(), route)
 		s.ErrorContains(err, "explicitly configured URL")
 	})
 	for _, host := range []string{"user@attacker.example", "logs.example/path", "logs.example#fragment", "logs.example:443", ""} {
 		s.Run("rejects host "+host, func() {
-			_, err := policy.Resolve(&backend.RouteRef{Namespace: "monitoring", Host: host})
+			_, err := policy.Resolve(s.T().Context(), &backend.RouteRef{Namespace: "monitoring", Host: host})
 			s.ErrorContains(err, "invalid backend Route host")
 		})
 	}

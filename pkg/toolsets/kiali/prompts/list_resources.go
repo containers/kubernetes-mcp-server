@@ -120,7 +120,7 @@ func listIstioConfigHandler(params api.PromptHandlerParams) (*api.PromptCallResu
 		reqArgs["namespace"] = namespace
 	}
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func listResourceHandler(resourceType string) api.PromptHandlerFunc {
 			reqArgs["namespaces"] = namespace
 		}
 
-		kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+		kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +236,7 @@ Summarize the %s listed above. Highlight any that need attention.
 func meshTopologyHandler(params api.PromptHandlerParams) (*api.PromptCallResult, error) {
 	klogutil.FromContext(params.Context).Info("Starting mesh topology prompt...")
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}

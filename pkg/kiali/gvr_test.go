@@ -115,7 +115,7 @@ func TestInternalServices(t *testing.T) {
 				},
 			},
 		}
-		services := internalServices(cr, false)
+		services := internalServices(t.Context(), cr, false)
 		if len(services) != 4 {
 			t.Fatalf("expected 4 candidates (https+http × web_root variants), got %v", services)
 		}
@@ -146,7 +146,7 @@ func TestInternalServices(t *testing.T) {
 				},
 			},
 		}
-		services := internalServices(cr, false)
+		services := internalServices(t.Context(), cr, false)
 		if len(services) != 2 {
 			t.Fatalf("expected 2 candidates (https+http), got %v", services)
 		}
@@ -167,7 +167,7 @@ func TestInternalServices(t *testing.T) {
 				},
 			},
 		}
-		services := internalServices(cr, true)
+		services := internalServices(t.Context(), cr, true)
 		if len(services) != 2 {
 			t.Fatalf("expected 2 candidates, got %v", services)
 		}
@@ -187,7 +187,7 @@ func TestInternalServices(t *testing.T) {
 				},
 			},
 		}
-		services := internalServices(cr, false)
+		services := internalServices(t.Context(), cr, false)
 		if len(services) != 4 {
 			t.Fatalf("expected 4 candidates, got %v", services)
 		}
@@ -207,7 +207,7 @@ func TestInternalServices(t *testing.T) {
 				},
 			},
 		}
-		services := internalServices(cr, true)
+		services := internalServices(t.Context(), cr, true)
 		if len(services) != 2 {
 			t.Fatalf("expected 2 https candidates, got %v", services)
 		}

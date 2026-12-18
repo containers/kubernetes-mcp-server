@@ -120,7 +120,7 @@ func probeStatusURL(ctx context.Context, baseURL string, kialiCfg *Config, serve
 		serverCfg = config.New()
 	}
 
-	target, err := backendPolicy(kialiCfg, serverCfg).Resolve(&backend.URLRef{URL: baseURL})
+	target, err := backendPolicy(kialiCfg, serverCfg).Resolve(ctx, &backend.URLRef{URL: baseURL})
 	if err != nil {
 		klogutil.FromContext(ctx).V(1).Info("Kiali probe target rejected", "error", err)
 		return false
@@ -130,7 +130,7 @@ func probeStatusURL(ctx context.Context, baseURL string, kialiCfg *Config, serve
 }
 
 func probeService(ctx context.Context, service backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string) bool {
-	target, err := backendPolicy(kialiCfg, serverCfg).Resolve(&service)
+	target, err := backendPolicy(kialiCfg, serverCfg).Resolve(ctx, &service)
 	if err != nil {
 		klogutil.FromContext(ctx).V(1).Info("Kiali Service candidate rejected", "error", err)
 		return false
