@@ -48,7 +48,7 @@ func TestKialiForStatusProbe_HonorsRequireTLS(t *testing.T) {
 
 		cfg := config.New()
 		cfg.RequireTLS.SetForTest(true)
-		if probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token") {
+		if probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token", false) {
 			t.Fatal("expected probe to fail when require_tls blocks HTTP")
 		}
 		if hit.Load() {
@@ -69,7 +69,7 @@ func TestKialiForStatusProbe_HonorsRequireTLS(t *testing.T) {
 
 		cfg := config.New()
 		cfg.RequireTLS.SetForTest(false)
-		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token") {
+		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, cfg, "secret-token", false) {
 			t.Fatal("expected probe to succeed when require_tls is disabled")
 		}
 	})
@@ -163,6 +163,33 @@ func TestKiali_Available(t *testing.T) {
 		}
 		if isTemporaryDNSProbeError(context.DeadlineExceeded) {
 			t.Fatal("expected timeout not to fail open")
+		}
+	})
+}
+
+func TestProbeStatusURL_TemporaryDNSFailure(t *testing.T) {
+	// Swap in a resolver whose dial always fails with a timeout so lookups
+	// fail with a temporary DNS error, then restore it.
+	orig := net.DefaultResolver
+	net.DefaultResolver = &net.Resolver{
+		PreferGo: true,
+		Dial: func(context.Context, string, string) (net.Conn, error) {
+			return nil, context.DeadlineExceeded
+		},
+	}
+	t.Cleanup(func() { net.DefaultResolver = orig })
+
+	const candidateURL = "http://kiali.istio-system.svc:20001"
+
+	t.Run("discovery probe fails closed", func(t *testing.T) {
+		if probeStatusURL(context.Background(), candidateURL, nil, nil, "", false) {
+			t.Fatal("expected discovery probe to reject candidate on temporary DNS failure")
+		}
+	})
+
+	t.Run("configured availability check fails open", func(t *testing.T) {
+		if !probeStatusURL(context.Background(), candidateURL, nil, nil, "", true) {
+			t.Fatal("expected availability check to fail open on temporary DNS failure")
 		}
 	})
 }

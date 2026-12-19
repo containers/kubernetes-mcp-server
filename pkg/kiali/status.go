@@ -72,7 +72,7 @@ func (k *Kiali) probeStatus(ctx context.Context) bool {
 
 	resp, err := client.Do(req)
 	if err != nil {
-		if isTemporaryDNSProbeError(err) {
+		if k.failOpenDNS && isTemporaryDNSProbeError(err) {
 			klogutil.LogWarn(klogutil.FromContext(ctx),
 				"kiali status probe: temporary DNS failure; treating URL as reachable without confirming TLS or HTTP /api/status",
 				klogutil.Field("url", statusURL), klogutil.Err(err))
@@ -111,27 +111,28 @@ func isTemporaryDNSProbeError(err error) bool {
 	return errors.As(err, &dnsErr) && dnsErr.IsTemporary
 }
 
-func probeStatusURL(ctx context.Context, baseURL string, kialiCfg *Config, serverCfg *config.Config, bearerToken string) bool {
-	k := kialiForStatusProbe(baseURL, kialiCfg, serverCfg, bearerToken)
+// probeStatusURL probes GET {baseURL}/api/status. failOpenDNS keeps the
+// verdict true on temporary DNS errors; pass false for discovery candidates
+// so an unconfirmed URL is never accepted or cached.
+func probeStatusURL(ctx context.Context, baseURL string, kialiCfg *Config, serverCfg *config.Config, bearerToken string, failOpenDNS bool) bool {
+	k := kialiForStatusProbe(baseURL, kialiCfg, serverCfg, bearerToken, failOpenDNS)
 	if k == nil {
 		return false
 	}
 	return k.probeStatus(ctx)
 }
 
-func kialiForStatusProbe(baseURL string, kialiCfg *Config, serverCfg *config.Config, bearerToken string) *Kiali {
+func kialiForStatusProbe(baseURL string, kialiCfg *Config, serverCfg *config.Config, bearerToken string, failOpenDNS bool) *Kiali {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if baseURL == "" {
 		return nil
 	}
 
-	probeCfg := kialiCfg
-	if probeCfg == nil {
-		probeCfg = &Config{Url: baseURL}
-	} else if strings.TrimSpace(probeCfg.Url) == "" {
-		cp := *probeCfg
-		cp.Url = baseURL
-		probeCfg = &cp
+	var insecure bool
+	var certificateAuthority string
+	if kialiCfg != nil {
+		insecure = kialiCfg.Insecure
+		certificateAuthority = kialiCfg.CertificateAuthority
 	}
 
 	if serverCfg == nil {
@@ -141,12 +142,13 @@ func kialiForStatusProbe(baseURL string, kialiCfg *Config, serverCfg *config.Con
 	return &Kiali{
 		cfg:                  serverCfg,
 		bearerToken:          bearerToken,
-		kialiURL:             probeCfg.Url,
-		kialiInsecure:        probeCfg.Insecure,
-		certificateAuthority: probeCfg.CertificateAuthority,
+		kialiURL:             baseURL,
+		kialiInsecure:        insecure,
+		certificateAuthority: certificateAuthority,
 		requireTLS:           func() bool { return serverCfg.RequireTLS.Get() },
 		tlsMinVersion:        serverCfg.TLSMinVersion.Get(),
 		tlsCipherSuites:      serverCfg.TLSCipherSuites.Get(),
+		failOpenDNS:          failOpenDNS,
 	}
 }
 
@@ -156,7 +158,8 @@ func isHTTPSURL(u string) bool {
 
 // probeCandidateURLs probes HTTPS candidates first (in parallel). Only if none
 // succeed does it fall back to plain HTTP. That way cleartext is never chosen
-// when HTTPS works, without racing both schemes.
+// when HTTPS works, without racing both schemes. Candidates are untrusted
+// discovery guesses, so probes fail closed on temporary DNS errors.
 func probeCandidateURLs(ctx context.Context, candidates []string, kialiCfg *Config, serverCfg *config.Config, bearerToken string) (string, bool) {
 	if len(candidates) == 0 {
 		return "", false
@@ -180,7 +183,7 @@ func probeURLGroup(ctx context.Context, candidates []string, kialiCfg *Config, s
 		return "", false
 	}
 	if len(candidates) == 1 {
-		if probeStatusURL(ctx, candidates[0], kialiCfg, serverCfg, bearerToken) {
+		if probeStatusURL(ctx, candidates[0], kialiCfg, serverCfg, bearerToken, false) {
 			return candidates[0], true
 		}
 		return "", false
@@ -196,7 +199,7 @@ func probeURLGroup(ctx context.Context, candidates []string, kialiCfg *Config, s
 	g, gctx := errgroup.WithContext(probeCtx)
 	for _, candidate := range candidates {
 		g.Go(func() error {
-			if probeStatusURL(gctx, candidate, kialiCfg, serverCfg, bearerToken) {
+			if probeStatusURL(gctx, candidate, kialiCfg, serverCfg, bearerToken, false) {
 				mu.Lock()
 				if found == "" {
 					found = candidate

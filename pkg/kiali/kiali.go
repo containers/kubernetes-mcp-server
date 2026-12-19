@@ -27,6 +27,11 @@ type Kiali struct {
 	tlsMinVersion        string
 	tlsCipherSuites      []string
 	requireTLS           func() bool
+	// failOpenDNS keeps the reachability verdict true when a probe fails
+	// with a temporary DNS error. Only availability checks against
+	// operator-configured URLs fail open; discovery probes fail closed so
+	// an unconfirmed candidate URL is never cached.
+	failOpenDNS bool
 }
 
 // bearerTokenFromRESTConfig returns the bearer token from an in-cluster or kubeconfig
@@ -62,6 +67,10 @@ func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 		tlsMinVersion:   cfg.TLSMinVersion.Get(),
 		tlsCipherSuites: cfg.TLSCipherSuites.Get(),
 		bearerToken:     bearerTokenFromRESTConfig(kubernetes),
+		// Available() fail-opens on temporary DNS failures so flaky DNS does
+		// not disable tools pointed at an operator-configured URL. Discovery
+		// probes override this to fail closed.
+		failOpenDNS: true,
 	}
 	if tc, ok := cfg.GetToolsetConfig("kiali"); ok {
 		if kc, ok := tc.(*Config); ok && kc != nil {
@@ -71,7 +80,9 @@ func NewKiali(cfg *config.Config, kubernetes *rest.Config) (*Kiali, error) {
 		}
 	}
 	if strings.TrimSpace(kiali.kialiURL) == "" {
-		kiali.kialiURL = getDiscoveredURL()
+		// Only reuse a discovered URL when it was stored for this server
+		// config and the same cluster credentials (token hash).
+		kiali.kialiURL = getDiscoveredURL(cfg, credentialKey(kiali.bearerToken))
 	}
 	return kiali, nil
 }
