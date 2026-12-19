@@ -24,6 +24,8 @@ Choose the guide that matches your needs:
 
 ## Toolset Guides
 
+- **[Guest Log Investigation](guest-observability.md)** - Investigate Linux and Windows VM failures using generic Loki tools and an MCP prompt
+
 - **[Kiali](KIALI.md)** - Tools for Kiali ServiceMesh with Istio
 - **[NetObserv](NETOBSERV.md)** - Network observability flows, metrics, and alerts (Helm on OpenShift)
 - **[Korrel8r](korrel8r.md)** - Correlate Kubernetes resources with observability signals
