@@ -77,6 +77,10 @@ func NewKiali(ctx context.Context, cfg *config.Config, kubernetes *rest.Config) 
 
 func backendPolicy(kialiCfg *Config, serverCfg *config.Config) backend.Policy {
 	policy := backend.Policy{AllowedNamespaces: urlDiscoveryNamespaces(kialiCfg)}
+	if serverCfg != nil {
+		policy.ClusterDomain = serverCfg.DefaultClusterDomain.Get()
+	}
+
 	if kialiCfg != nil {
 		policy.URL = strings.TrimSpace(kialiCfg.Url)
 		requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()

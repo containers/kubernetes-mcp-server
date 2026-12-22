@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	_ "github.com/containers/kubernetes-mcp-server/pkg/mcp"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
@@ -91,6 +92,12 @@ func (i *documentationInspector) GetTargetParameterName() string { return "" }
 func (i *documentationInspector) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, i, func(ctx context.Context, s string) (string, error) {
 		return "", nil
+	})
+}
+
+func (i *documentationInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, i, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
 	})
 }
 

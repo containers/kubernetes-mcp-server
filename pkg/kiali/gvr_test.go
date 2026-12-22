@@ -25,6 +25,13 @@ func (m *mockKialiInspector) Unstructured() api.AggregateUnstructured { return n
 func (m *mockKialiInspector) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, m, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (m *mockKialiInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, m, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (m *mockKialiInspector) GetTargets(context.Context) ([]string, error) {
 	return []string{""}, nil
 }
@@ -306,7 +313,7 @@ func TestProbeCandidateServices(t *testing.T) {
 	t.Run("checks destination namespace against configured scope", func(t *testing.T) {
 		cfg := &Config{AllowedNamespaces: []string{"istio-system"}, Insecure: true}
 		candidates := []backend.ServiceRef{{Name: "kiali", Namespace: "tenant-a", Port: 20001}}
-		_, ok := probeCandidateServices(t.Context(), candidates, cfg, config.BaseDefault(), "secret")
+		_, ok := probeCandidateServices(t.Context(), candidates, cfg, config.BaseDefault(), "secret", &mockKialiInspector{})
 		if ok {
 			t.Fatal("expected an out-of-scope Service to be rejected")
 		}

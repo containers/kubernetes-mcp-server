@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
@@ -129,8 +130,8 @@ func probeStatusURL(ctx context.Context, baseURL string, kialiCfg *Config, serve
 	return newKiali(serverCfg, kialiCfg, target, bearerToken).probeStatus(ctx)
 }
 
-func probeService(ctx context.Context, service backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string) bool {
-	target, err := backendPolicy(kialiCfg, serverCfg).Resolve(ctx, &service)
+func probeService(ctx context.Context, service backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string, inspector api.ClusterInspector) bool {
+	target, err := inspector.ResolveBackend(ctx, backendPolicy(kialiCfg, serverCfg), &service).Default()
 	if err != nil {
 		klogutil.FromContext(ctx).V(1).Info("Kiali Service candidate rejected", "error", err)
 		return false
@@ -140,7 +141,7 @@ func probeService(ctx context.Context, service backend.ServiceRef, kialiCfg *Con
 }
 
 // probeCandidateServices prefers HTTPS and then tries policy-authorized HTTP.
-func probeCandidateServices(ctx context.Context, candidates []backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string) (backend.ServiceRef, bool) {
+func probeCandidateServices(ctx context.Context, candidates []backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string, inspector api.ClusterInspector) (backend.ServiceRef, bool) {
 	if len(candidates) == 0 {
 		return backend.ServiceRef{}, false
 	}
@@ -156,18 +157,18 @@ func probeCandidateServices(ctx context.Context, candidates []backend.ServiceRef
 			httpsCandidates = append(httpsCandidates, c)
 		}
 	}
-	if service, ok := probeServiceGroup(ctx, httpsCandidates, kialiCfg, serverCfg, bearerToken); ok {
+	if service, ok := probeServiceGroup(ctx, httpsCandidates, kialiCfg, serverCfg, bearerToken, inspector); ok {
 		return service, true
 	}
-	return probeServiceGroup(ctx, httpCandidates, kialiCfg, serverCfg, bearerToken)
+	return probeServiceGroup(ctx, httpCandidates, kialiCfg, serverCfg, bearerToken, inspector)
 }
 
-func probeServiceGroup(ctx context.Context, candidates []backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string) (backend.ServiceRef, bool) {
+func probeServiceGroup(ctx context.Context, candidates []backend.ServiceRef, kialiCfg *Config, serverCfg *config.Config, bearerToken string, inspector api.ClusterInspector) (backend.ServiceRef, bool) {
 	if len(candidates) == 0 {
 		return backend.ServiceRef{}, false
 	}
 	if len(candidates) == 1 {
-		if probeService(ctx, candidates[0], kialiCfg, serverCfg, bearerToken) {
+		if probeService(ctx, candidates[0], kialiCfg, serverCfg, bearerToken, inspector) {
 			return candidates[0], true
 		}
 		return backend.ServiceRef{}, false
@@ -183,7 +184,7 @@ func probeServiceGroup(ctx context.Context, candidates []backend.ServiceRef, kia
 	g, gctx := errgroup.WithContext(probeCtx)
 	for _, candidate := range candidates {
 		g.Go(func() error {
-			if probeService(gctx, candidate, kialiCfg, serverCfg, bearerToken) {
+			if probeService(gctx, candidate, kialiCfg, serverCfg, bearerToken, inspector) {
 				mu.Lock()
 				if found == nil {
 					found = &candidate

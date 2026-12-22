@@ -51,7 +51,7 @@ func (s *ProviderSingleTestSuite) TestWithOpenShiftCluster() {
 	s.mockServer.ResetHandlers()
 	s.mockServer.Handle(test.NewInOpenShiftHandler())
 	s.Run("has OpenShift Project GVK", func() {
-		resources, err := NewClusterInspector(s.provider).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "project.openshift.io/v1").Default()
+		resources, err := NewClusterInspector(s.provider, config.BaseDefault()).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "project.openshift.io/v1").Default()
 		s.Require().NoError(err)
 		s.True(slices.ContainsFunc(resources.APIResources, func(resource metav1.APIResource) bool {
 			return resource.Kind == "Project"
@@ -62,7 +62,7 @@ func (s *ProviderSingleTestSuite) TestWithOpenShiftCluster() {
 func (s *ProviderSingleTestSuite) TestWithNonOpenShiftGVK() {
 	s.Run("does not have non-existent GVK", func() {
 		// Default (non-OpenShift) discovery returns a 404 for the missing GroupVersion.
-		_, err := NewClusterInspector(s.provider).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "nonexistent.example.com/v1").Default()
+		_, err := NewClusterInspector(s.provider, config.BaseDefault()).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "nonexistent.example.com/v1").Default()
 		s.True(api.IsNotFound(err), "Expected provider to report no nonexistent group/version: %v", err)
 	})
 }

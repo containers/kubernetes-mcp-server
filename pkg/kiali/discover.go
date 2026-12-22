@@ -170,7 +170,7 @@ func discoverAndValidateInternalService(ctx context.Context, inspector api.Clust
 	for _, cr := range crs {
 		candidates = append(candidates, internalServices(ctx, cr, requireTLS)...)
 	}
-	service, ok := probeCandidateServices(ctx, candidates, kialiCfg, serverCfg, bearerToken)
+	service, ok := probeCandidateServices(ctx, candidates, kialiCfg, serverCfg, bearerToken, inspector)
 	if ok {
 		klogutil.FromContext(ctx).V(1).Info("discovered reachable Kiali Service from CR", "namespace", service.Namespace, "service", service.Name)
 		return service, crs, true

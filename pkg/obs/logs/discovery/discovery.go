@@ -7,6 +7,7 @@ import (
 
 	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/dynamic"
 )
@@ -82,19 +83,30 @@ func resolveGateway(ctx context.Context, client dynamic.Interface, resolver Gate
 	return GatewayService(stack.Namespace, stack.Name, mode), nil
 }
 
-// GetGateway reads the selected LokiStack and discovers its gateway reference.
+// GetGateway lists the selected LokiStack and discovers its gateway reference,
+// preserving the list-only RBAC requirement for discovered queries.
 func GetGateway(ctx context.Context, client dynamic.Interface, resolver GatewayResolver, namespace, name string) (backend.Reference, error) {
-	item, err := client.Resource(lokiStackGVR).Namespace(namespace).Get(ctx, name, metav1.GetOptions{})
+	list, err := client.Resource(lokiStackGVR).Namespace(namespace).List(ctx, metav1.ListOptions{
+		FieldSelector: fields.OneTermEqualSelector("metadata.name", name).String(),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get LokiStack: %w", err)
+		return nil, fmt.Errorf("failed to list LokiStacks: %w", err)
 	}
 
-	var stack LokiStack
-	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(item.Object, &stack); err != nil {
-		return nil, fmt.Errorf("failed to parse LokiStack: %w", err)
+	for _, item := range list.Items {
+		if item.GetNamespace() != namespace || item.GetName() != name {
+			continue
+		}
+
+		var stack LokiStack
+		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(item.Object, &stack); err != nil {
+			return nil, fmt.Errorf("failed to parse LokiStack: %w", err)
+		}
+
+		return resolveGateway(ctx, client, resolver, &stack)
 	}
 
-	return resolveGateway(ctx, client, resolver, &stack)
+	return nil, fmt.Errorf("LokiStack %s/%s not found", namespace, name)
 }
 
 // GatewayService derives the gateway Service for a LokiStack tenants mode.

@@ -540,7 +540,7 @@ func (s *Server) collectApplicableTools(ctx context.Context, cfg *Configuration)
 
 func (s *Server) toolsetContext(cfg *Configuration) api.ToolsetContext {
 	return api.ToolsetContext{
-		Inspector:                         internalk8s.NewClusterInspector(s.p),
+		Inspector:                         internalk8s.NewClusterInspector(s.p, cfg.Config),
 		Config:                            cfg.Config,
 		TargetCompatibilityFiltersEnabled: cfg.EnableTargetCompatibilityToolFilters.Get(),
 	}

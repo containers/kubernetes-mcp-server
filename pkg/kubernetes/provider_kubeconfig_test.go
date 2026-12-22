@@ -54,7 +54,7 @@ func (s *ProviderKubeconfigTestSuite) TestWithOpenShiftCluster() {
 	s.mockServer.ResetHandlers()
 	s.mockServer.Handle(test.NewInOpenShiftHandler())
 	s.Run("has OpenShift Project GVK", func() {
-		hasProjects, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(s.provider))
+		hasProjects, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(s.provider, config.BaseDefault()))
 		s.Require().NoError(err)
 		s.True(hasProjects, "Expected provider to report OpenShift Project GVK available")
 	})
@@ -63,7 +63,7 @@ func (s *ProviderKubeconfigTestSuite) TestWithOpenShiftCluster() {
 func (s *ProviderKubeconfigTestSuite) TestWithNonOpenShiftGVK() {
 	s.Run("does not have non-existent GVK", func() {
 		// Default (non-OpenShift) discovery returns a 404 for the missing GroupVersion.
-		_, err := NewClusterInspector(s.provider).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "nonexistent.example.com/v1").Default()
+		_, err := NewClusterInspector(s.provider, config.BaseDefault()).Discovery().ServerResourcesForGroupVersion(s.T().Context(), "nonexistent.example.com/v1").Default()
 		s.True(api.IsNotFound(err), "Expected provider to report no nonexistent group/version: %v", err)
 	})
 }
@@ -90,7 +90,7 @@ func (s *ProviderKubeconfigTestSuite) TestAggregateGVKInspectionAcrossContexts()
 		s.Require().NoError(err, "Expected no error creating multi-context provider")
 		s.T().Cleanup(provider.Close)
 
-		hasGVK, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider))
+		hasGVK, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider, config.BaseDefault()))
 		s.Require().NoError(err)
 		s.True(hasGVK, "Expected Project GVK when at least one target is OpenShift")
 	})
@@ -116,7 +116,7 @@ func (s *ProviderKubeconfigTestSuite) TestAggregateGVKInspectionAcrossContexts()
 		s.Require().NoError(err, "Expected no error creating multi-context provider")
 		s.T().Cleanup(provider.Close)
 
-		hasGVK, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider))
+		hasGVK, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider, config.BaseDefault()))
 		s.True(api.IsNotFound(err), "Expected no Project group/version: %v", err)
 		s.False(hasGVK, "Expected no Project GVK when no target is OpenShift")
 	})
@@ -145,7 +145,7 @@ func (s *ProviderKubeconfigTestSuite) TestAggregateGVKInspectionAcrossContexts()
 		ctx, cancel := context.WithCancel(s.T().Context())
 		cancel()
 
-		hasGVK, err := hasDiscoveredProject(ctx, NewClusterInspector(provider))
+		hasGVK, err := hasDiscoveredProject(ctx, NewClusterInspector(provider, config.BaseDefault()))
 		s.False(hasGVK)
 		s.Error(err)
 	})
@@ -177,7 +177,7 @@ func (s *ProviderKubeconfigTestSuite) TestAggregateGVKInspectionAcrossContexts()
 		s.T().Cleanup(provider.Close)
 
 		start := time.Now()
-		has, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider))
+		has, err := hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider, config.BaseDefault()))
 		s.Require().NoError(err)
 		s.True(has, "Expected Project GVK from the OpenShift target")
 		s.Less(time.Since(start), 2*time.Second, "Expected to return before the hanging target's discovery timeout")
@@ -288,7 +288,7 @@ func (s *ProviderKubeconfigTestSuite) TestConcurrentReads() {
 			func() { _ = s.provider.GetDefaultTarget() },
 			func() { _ = s.provider.IsMultiTarget() },
 			func() {
-				_, _ = hasDiscoveredProject(s.T().Context(), NewClusterInspector(s.provider))
+				_, _ = hasDiscoveredProject(s.T().Context(), NewClusterInspector(s.provider, config.BaseDefault()))
 			},
 			func() { _, _ = s.provider.GetDerivedKubernetes(context.Background(), "fake-context") },
 			func() { _ = s.provider.GetTargetParameterName() },
@@ -388,7 +388,7 @@ func (s *ProviderKubeconfigTestSuite) TestWatchTargetsWithConcurrentReaders() {
 						_, _ = provider.GetTargets(context.Background())
 						_ = provider.GetDefaultTarget()
 						_ = provider.IsMultiTarget()
-						_, _ = hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider))
+						_, _ = hasDiscoveredProject(s.T().Context(), NewClusterInspector(provider, cfg))
 						_, _ = provider.GetDerivedKubernetes(context.Background(), "fake-context")
 					}
 				}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/stretchr/testify/suite"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -24,6 +25,13 @@ func (m *stubInspector) Unstructured() api.AggregateUnstructured { return nil }
 func (m *stubInspector) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, m, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (m *stubInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, m, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (m *stubInspector) GetTargets(context.Context) ([]string, error) {
 	return []string{""}, nil
 }

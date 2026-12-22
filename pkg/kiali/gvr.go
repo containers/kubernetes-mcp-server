@@ -66,7 +66,7 @@ func discoverInjectAndProbe(ctx context.Context, serverCfg *config.Config, kiali
 	if !ok {
 		requireTLS := serverCfg != nil && serverCfg.RequireTLS.Get()
 		configured := urlDiscoveryNamespaces(kialiCfg)
-		service, ok = probeCandidateServices(ctx, wellKnownServices(namespacesForServiceDNSProbe(configured, crs), requireTLS), kialiCfg, serverCfg, token)
+		service, ok = probeCandidateServices(ctx, wellKnownServices(namespacesForServiceDNSProbe(configured, crs), requireTLS), kialiCfg, serverCfg, token, inspector)
 	}
 	if !ok {
 		discoveredService.Store(nil)
