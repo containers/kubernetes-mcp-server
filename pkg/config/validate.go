@@ -44,7 +44,7 @@ func (c *Config) Validate(ctx context.Context) error {
 	if c.MetricsPort.Get() != "" && c.Port.Get() == "" {
 		add(fmt.Errorf("metrics_port requires port to be set (metrics port is only supported in HTTP mode)"))
 	}
-	if c.MetricsPort.Get() != "" && c.MetricsPort.Get() == c.Port.Get() {
+	if c.MetricsPort.Get() != "" && c.Port.Get() != "" && samePortNumber(c.Port.Get(), c.MetricsPort.Get()) {
 		add(fmt.Errorf("metrics_port must be different from port"))
 	}
 	if c.MetricsBindAddress.Get() != "" && c.MetricsPort.Get() == "" {
@@ -64,6 +64,10 @@ func (c *Config) Validate(ctx context.Context) error {
 			add(err)
 		} else if u.Scheme != "https" && u.Scheme != "http" {
 			add(fmt.Errorf("authorization_url must be a valid URL"))
+		} else if u.Host == "" {
+			// url.Parse accepts scheme-only inputs such as "https://", which would
+			// otherwise surface as a confusing failure during OIDC provider setup.
+			add(fmt.Errorf("authorization_url must include a host"))
 		} else if u.Scheme == "http" {
 			klogutil.LogWarn(
 				klogutil.FromContext(ctx),
@@ -97,15 +101,26 @@ func validateListOutput(v string) error {
 	return nil
 }
 
-func validateMetricsPortNumber(v string) error {
-	if v == "" {
+func validatePortNumber(field string) func(string) error {
+	return func(v string) error {
+		if v == "" {
+			return nil
+		}
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			return fmt.Errorf("%s must be a valid port number (1-65535), got %q", field, v)
+		}
 		return nil
 	}
-	p, err := strconv.Atoi(v)
-	if err != nil || p < 1 || p > 65535 {
-		return fmt.Errorf("metrics_port must be a valid port number (1-65535), got %q", v)
+}
+
+func samePortNumber(a, b string) bool {
+	pa, errA := strconv.Atoi(a)
+	pb, errB := strconv.Atoi(b)
+	if errA == nil && errB == nil {
+		return pa == pb
 	}
-	return nil
+	return a == b
 }
 
 func validateClusterAuthModeValue(mode string) error {

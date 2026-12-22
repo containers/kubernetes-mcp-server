@@ -146,6 +146,8 @@ func (s *ValidateSuite) TestAuthorizationURL() {
 		wantErr     string
 	}{
 		{"invalid scheme is rejected", true, "ftp://example.com/auth", "authorization_url must be a valid URL"},
+		{"hostless https URL is rejected", true, "https://", "authorization_url must include a host"},
+		{"opaque scheme without host is rejected", true, "https:foo", "authorization_url must include a host"},
 		{"https scheme is accepted", true, "https://example.com/auth", ""},
 		{"http scheme is accepted with warning", true, "http://example.com/auth", ""},
 		{"authorization_url without require_oauth is rejected", false, "https://example.com/auth", "only valid if require_oauth is enabled"},
@@ -857,6 +859,34 @@ func (s *ValidateSuite) TestClusterAuthMode() {
 	})
 }
 
+func (s *ValidateSuite) TestPort() {
+	cases := []struct {
+		name    string
+		port    string
+		wantErr string
+	}{
+		{"empty port is accepted (stdio mode)", "", ""},
+		{"valid port is accepted", "8080", ""},
+		{"non-numeric port is rejected", "abc", "port must be a valid port number"},
+		{"zero port is rejected", "0", "port must be a valid port number"},
+		{"negative port is rejected", "-1", "port must be a valid port number"},
+		{"out-of-range port is rejected", "99999", "port must be a valid port number"},
+	}
+	for _, tc := range cases {
+		s.Run(tc.name, func() {
+			cfg := s.validConfig()
+			cfg.Port.SetForTest(tc.port)
+			err := cfg.Validate(s.T().Context())
+			if tc.wantErr == "" {
+				s.NoError(err)
+				return
+			}
+			s.Require().Error(err)
+			s.Contains(err.Error(), tc.wantErr)
+		})
+	}
+}
+
 func (s *ValidateSuite) TestMetricsPort() {
 	cases := []struct {
 		name        string
@@ -866,6 +896,7 @@ func (s *ValidateSuite) TestMetricsPort() {
 	}{
 		{"metrics_port without port is rejected", "", "9090", "metrics_port requires port"},
 		{"metrics_port same as port is rejected", "8080", "8080", "metrics_port must be different from port"},
+		{"metrics_port numerically equal to leading-zero port is rejected", "08080", "8080", "metrics_port must be different from port"},
 		{"metrics_port with different port is accepted", "8080", "9090", ""},
 		{"metrics_port with non-numeric value is rejected", "8080", "abc", "metrics_port must be a valid port number"},
 		{"metrics_port with out-of-range value is rejected", "8080", "99999", "metrics_port must be a valid port number"},
