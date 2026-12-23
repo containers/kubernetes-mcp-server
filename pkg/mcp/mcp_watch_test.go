@@ -3,6 +3,7 @@ package mcp
 import (
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -224,6 +225,28 @@ func (s *WatchClusterStateSuite) AddAPIGroup(groupVersion string) {
 	s.handler.AddAPIResourceList(metav1.APIResourceList{GroupVersion: groupVersion})
 }
 
+// requireTools lists the tools after each tools/list_changed until done accepts them.
+// One notification is not enough: a reload can send it before all its tools are added,
+// and an earlier step can still have one on its way.
+func (s *WatchClusterStateSuite) requireTools(capture *test.NotificationCapture, expected string, done func(names []string) bool) {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		capture.RequireNotification(s.T(), time.Until(deadline), "notifications/tools/list_changed")
+
+		tools, err := s.ListTools()
+		s.Require().NoError(err, "call ListTools failed")
+		s.Require().NotNil(tools, "list tools failed")
+		names := make([]string, 0, len(tools.Tools))
+		for _, tool := range tools.Tools {
+			names = append(names, tool.Name)
+		}
+		if done(names) {
+			return
+		}
+		s.T().Logf("not yet: %s", expected)
+	}
+}
+
 func (s *WatchClusterStateSuite) TestNotifiesToolsChangeOnAPIGroupAddition() {
 	// Given - Initialize with basic API groups
 	s.InitMcpClient()
@@ -338,21 +361,9 @@ func (s *WatchClusterStateSuite) TestDetectsMetricsServerClusterStateChange() {
 				},
 			})
 
-			capture.RequireNotification(s.T(), 5*time.Second, "notifications/tools/list_changed")
-			time.Sleep(serverSettleDelay)
-
-			tools, err := s.ListTools()
-			s.Require().NoError(err, "call ListTools failed")
-			s.Require().NotNil(tools, "list tools failed")
-
-			found := map[string]bool{}
-			for _, tool := range tools.Tools {
-				if tool.Name == "pods_top" || tool.Name == "nodes_top" {
-					found[tool.Name] = true
-				}
-			}
-			s.True(found["pods_top"], "expected pods_top to be available after metrics API is added")
-			s.True(found["nodes_top"], "expected nodes_top to be available after metrics API is added")
+			s.requireTools(capture, "pods_top and nodes_top are available after metrics API is added", func(names []string) bool {
+				return slices.Contains(names, "pods_top") && slices.Contains(names, "nodes_top")
+			})
 		})
 
 		s.Run("metrics tools are removed after metrics API becomes unavailable", func() {
@@ -363,16 +374,9 @@ func (s *WatchClusterStateSuite) TestDetectsMetricsServerClusterStateChange() {
 			s.handler = test.NewDiscoveryClientHandler()
 			s.mockServer.Handle(s.handler)
 
-			capture.RequireNotification(s.T(), 5*time.Second, "notifications/tools/list_changed")
-			time.Sleep(serverSettleDelay)
-
-			tools, err := s.ListTools()
-			s.Require().NoError(err, "call ListTools failed")
-			s.Require().NotNil(tools, "list tools failed")
-			for _, tool := range tools.Tools {
-				s.Require().NotEqual("pods_top", tool.Name, "expected pods_top to be removed when metrics API is gone")
-				s.Require().NotEqual("nodes_top", tool.Name, "expected nodes_top to be removed when metrics API is gone")
-			}
+			s.requireTools(capture, "pods_top and nodes_top are removed when metrics API is gone", func(names []string) bool {
+				return !slices.Contains(names, "pods_top") && !slices.Contains(names, "nodes_top")
+			})
 		})
 	})
 }
