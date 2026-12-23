@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/stretchr/testify/suite"
@@ -17,6 +18,13 @@ func (f *fakeProvider) Unstructured() api.AggregateUnstructured { return nil }
 func (f *fakeProvider) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, f, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (f *fakeProvider) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, f, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (f *fakeProvider) ServerResourcesForGroup(ctx context.Context, _ string) api.Results[[]*metav1.APIResourceList] {
 	return api.NewResults(ctx, f, func(context.Context, string) ([]*metav1.APIResourceList, error) {
 		return []*metav1.APIResourceList{{APIResources: []metav1.APIResource{{Kind: "VirtualMachine"}}}}, nil

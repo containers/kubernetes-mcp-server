@@ -13,14 +13,17 @@ import (
 	"k8s.io/client-go/discovery"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
+	"github.com/containers/kubernetes-mcp-server/pkg/config"
 )
 
-func NewClusterInspector(provider Provider) api.ClusterInspector {
-	return &providerInspector{provider: provider}
+func NewClusterInspector(provider Provider, cfg *config.Config) api.ClusterInspector {
+	return &providerInspector{provider: provider, cfg: cfg}
 }
 
 type providerInspector struct {
 	provider Provider
+	cfg      *config.Config
 }
 
 type providerNamespaceableResource struct {
@@ -41,6 +44,13 @@ func (p *providerInspector) Discovery() api.AggregateDiscovery {
 
 func (p *providerInspector) Unstructured() api.AggregateUnstructured {
 	return p
+}
+
+func (p *providerInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, p.provider, func(ctx context.Context, target string) (backend.Target, error) {
+		ctx = WithBackendClusterDomain(ctx, p.cfg, target)
+		return policy.Resolve(ctx, ref)
+	})
 }
 
 func (p *providerInspector) BearerToken(ctx context.Context) api.Results[string] {

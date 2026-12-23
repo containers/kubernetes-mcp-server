@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
-	"sync/atomic"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -14,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 )
 
@@ -26,6 +25,13 @@ func (m *mockKialiInspector) Unstructured() api.AggregateUnstructured { return n
 func (m *mockKialiInspector) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, m, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (m *mockKialiInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, m, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (m *mockKialiInspector) GetTargets(context.Context) ([]string, error) {
 	return []string{""}, nil
 }
@@ -105,7 +111,7 @@ func (m *mockKialiEmptyResource) Get(ctx context.Context, _ string, _ metav1.Get
 	})
 }
 
-func TestInternalServiceURLs(t *testing.T) {
+func TestInternalServices(t *testing.T) {
 	t.Run("uses status deployment fields and tries web_root defaults", func(t *testing.T) {
 		cr := &KialiCR{
 			ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
@@ -116,19 +122,19 @@ func TestInternalServiceURLs(t *testing.T) {
 				},
 			},
 		}
-		urls := internalServiceURLs(cr, false)
-		if len(urls) != 4 {
-			t.Fatalf("expected 4 candidates (https+http × web_root variants), got %v", urls)
+		services := internalServices(t.Context(), cr, false)
+		if len(services) != 4 {
+			t.Fatalf("expected 4 candidates (https+http × web_root variants), got %v", services)
 		}
-		want := []string{
-			"https://kiali.istio-system.svc:20001",
-			"https://kiali.istio-system.svc:20001/kiali",
-			"http://kiali.istio-system.svc:20001",
-			"http://kiali.istio-system.svc:20001/kiali",
+		want := []backend.ServiceRef{
+			{Name: "kiali", Namespace: "istio-system", Port: 20001, Scheme: "https"},
+			{Name: "kiali", Namespace: "istio-system", Port: 20001, Scheme: "https", BasePath: "/kiali"},
+			{Name: "kiali", Namespace: "istio-system", Port: 20001, Scheme: "http"},
+			{Name: "kiali", Namespace: "istio-system", Port: 20001, Scheme: "http", BasePath: "/kiali"},
 		}
 		for i, w := range want {
-			if urls[i] != w {
-				t.Errorf("urls[%d] = %q, want %q", i, urls[i], w)
+			if services[i] != w {
+				t.Errorf("services[%d] = %+v, want %+v", i, services[i], w)
 			}
 		}
 	})
@@ -147,72 +153,14 @@ func TestInternalServiceURLs(t *testing.T) {
 				},
 			},
 		}
-		urls := internalServiceURLs(cr, false)
-		if len(urls) != 2 {
-			t.Fatalf("expected 2 candidates (https+http), got %v", urls)
+		services := internalServices(t.Context(), cr, false)
+		if len(services) != 2 {
+			t.Fatalf("expected 2 candidates (https+http), got %v", services)
 		}
-		if urls[0] != "https://my-kiali.mesh.svc:20001/kiali" || urls[1] != "http://my-kiali.mesh.svc:20001/kiali" {
-			t.Fatalf("unexpected URLs: %v", urls)
-		}
-	})
-
-	t.Run("rejects non-DNS1123 instance_name", func(t *testing.T) {
-		for _, instanceName := range []string{
-			"example.test:8080#",
-			"x@example.test#",
-			"example.test@",
-		} {
-			cr := &KialiCR{
-				ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
-				Spec: KialiSpec{
-					Deployment: KialiDeploymentSpec{
-						InstanceName: instanceName,
-						Namespace:    "istio-system",
-					},
-					Server: KialiServerSpec{WebRoot: "/kiali"},
-				},
+		for _, service := range services {
+			if service.Name != "my-kiali" || service.Namespace != "mesh" || service.Port != 20001 || service.BasePath != "/kiali" {
+				t.Fatalf("unexpected Service candidate: %+v", service)
 			}
-			if urls := internalServiceURLs(cr, false); len(urls) != 0 {
-				t.Fatalf("expected no URLs for instance_name %q, got %v", instanceName, urls)
-			}
-		}
-	})
-
-	t.Run("rejects absolute or scheme-relative web_root", func(t *testing.T) {
-		for _, webRoot := range []string{
-			"@example.test/",
-			"@example.test/kiali",
-			"//example.test/",
-			"example.test/kiali",
-		} {
-			cr := &KialiCR{
-				ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
-				Spec: KialiSpec{
-					Deployment: KialiDeploymentSpec{
-						InstanceName: "kiali",
-						Namespace:    "istio-system",
-					},
-					Server: KialiServerSpec{WebRoot: webRoot},
-				},
-			}
-			if urls := internalServiceURLs(cr, false); len(urls) != 0 {
-				t.Fatalf("expected no URLs for web_root %q, got %v", webRoot, urls)
-			}
-		}
-	})
-
-	t.Run("rejects invalid namespace", func(t *testing.T) {
-		cr := &KialiCR{
-			ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "istio-system"},
-			Spec: KialiSpec{
-				Deployment: KialiDeploymentSpec{
-					InstanceName: "kiali",
-					Namespace:    "not@valid",
-				},
-			},
-		}
-		if urls := internalServiceURLs(cr, false); len(urls) != 0 {
-			t.Fatalf("expected no URLs for invalid namespace, got %v", urls)
 		}
 	})
 
@@ -226,12 +174,12 @@ func TestInternalServiceURLs(t *testing.T) {
 				},
 			},
 		}
-		urls := internalServiceURLs(cr, true)
-		if len(urls) != 2 {
-			t.Fatalf("expected 2 candidates, got %v", urls)
+		services := internalServices(t.Context(), cr, true)
+		if len(services) != 2 {
+			t.Fatalf("expected 2 candidates, got %v", services)
 		}
-		if urls[0] != "https://kiali.istio-system.svc:20001" {
-			t.Errorf("unexpected first URL: %s", urls[0])
+		if services[0].Scheme != "https" {
+			t.Errorf("unexpected first Service: %+v", services[0])
 		}
 	})
 
@@ -246,12 +194,12 @@ func TestInternalServiceURLs(t *testing.T) {
 				},
 			},
 		}
-		urls := internalServiceURLs(cr, false)
-		if len(urls) != 4 {
-			t.Fatalf("expected 4 candidates, got %v", urls)
+		services := internalServices(t.Context(), cr, false)
+		if len(services) != 4 {
+			t.Fatalf("expected 4 candidates, got %v", services)
 		}
-		if !strings.HasPrefix(urls[0], "https://") || !strings.HasPrefix(urls[2], "http://") {
-			t.Fatalf("expected https then http candidates, got %v", urls)
+		if services[0].Scheme != "https" || services[2].Scheme != "http" {
+			t.Fatalf("expected https then http candidates, got %v", services)
 		}
 	})
 
@@ -266,13 +214,13 @@ func TestInternalServiceURLs(t *testing.T) {
 				},
 			},
 		}
-		urls := internalServiceURLs(cr, true)
-		if len(urls) != 2 {
-			t.Fatalf("expected 2 https candidates, got %v", urls)
+		services := internalServices(t.Context(), cr, true)
+		if len(services) != 2 {
+			t.Fatalf("expected 2 https candidates, got %v", services)
 		}
-		for _, u := range urls {
-			if !strings.HasPrefix(u, "https://") {
-				t.Fatalf("expected only https URLs, got %v", urls)
+		for _, service := range services {
+			if service.Scheme != "https" {
+				t.Fatalf("expected only https candidates, got %v", services)
 			}
 		}
 	})
@@ -291,7 +239,7 @@ func TestProbeStatusURL(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL}, nil, "") {
+		if !probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL, Insecure: true}, nil, "") {
 			t.Fatal("expected probe to succeed")
 		}
 	})
@@ -301,13 +249,13 @@ func TestProbeStatusURL(t *testing.T) {
 			_, _ = w.Write([]byte(`{"externalServices":[]}`))
 		}))
 		defer srv.Close()
-		if probeStatusURL(context.Background(), srv.URL, nil, nil, "") {
+		if probeStatusURL(context.Background(), srv.URL, &Config{Url: srv.URL, Insecure: true}, nil, "") {
 			t.Fatal("expected probe to fail")
 		}
 	})
 
 	t.Run("returns false on connection error", func(t *testing.T) {
-		if probeStatusURL(context.Background(), "http://127.0.0.1:1", nil, nil, "") {
+		if probeStatusURL(context.Background(), "http://127.0.0.1:1", &Config{Url: "http://127.0.0.1:1", Insecure: true}, nil, "") {
 			t.Fatal("expected probe to fail for unreachable URL")
 		}
 	})
@@ -348,9 +296,9 @@ func TestHasKiali_DiscoverFromCR(t *testing.T) {
 			"metadata":   map[string]any{"name": "kiali", "namespace": "istio-system"},
 		}}
 		inspector := &mockKialiInspectorWithCRs{crs: []unstructured.Unstructured{*cr}}
-		url, _, ok := discoverAndValidateInternalURL(context.Background(), inspector, &Config{}, nil, "")
-		if ok || url != "" {
-			t.Fatalf("expected discovery to fail for unreachable in-cluster URL, got %q", url)
+		service, _, ok := discoverAndValidateInternalService(context.Background(), inspector, &Config{}, nil, "")
+		if ok || service.Name != "" {
+			t.Fatalf("expected discovery to fail for unreachable in-cluster Service, got %+v", service)
 		}
 	})
 }
@@ -361,53 +309,13 @@ func TestHasKiali_NoURLNoCR(t *testing.T) {
 	}
 }
 
-func TestProbeCandidateURLs(t *testing.T) {
-	t.Run("returns first reachable URL", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"status": map[string]any{"Kiali state": "running"},
-			})
-		}))
-		defer srv.Close()
-
-		url, ok := probeCandidateURLs(context.Background(), []string{
-			"http://127.0.0.1:1",
-			srv.URL,
-			"http://127.0.0.1:2",
-		}, nil, nil, "")
-		if !ok || url != srv.URL {
-			t.Fatalf("expected reachable URL %q, got %q ok=%v", srv.URL, url, ok)
-		}
-	})
-
-	t.Run("probes https before http and skips http when https works", func(t *testing.T) {
-		var httpHits atomic.Int32
-		handler := func(hits *atomic.Int32) http.HandlerFunc {
-			return func(w http.ResponseWriter, r *http.Request) {
-				hits.Add(1)
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"status": map[string]any{"Kiali state": "running"},
-				})
-			}
-		}
-		httpSrv := httptest.NewServer(handler(&httpHits))
-		defer httpSrv.Close()
-		httpsSrv := httptest.NewTLSServer(handler(new(atomic.Int32)))
-		defer httpsSrv.Close()
-
-		cfg := &Config{Insecure: true}
-		url, ok := probeCandidateURLs(context.Background(), []string{
-			httpSrv.URL, // listed first on purpose
-			httpsSrv.URL,
-		}, cfg, nil, "")
-		if !ok {
-			t.Fatal("expected a reachable URL")
-		}
-		if !strings.HasPrefix(url, "https://") {
-			t.Fatalf("expected https to win, got %q", url)
-		}
-		if httpHits.Load() != 0 {
-			t.Fatalf("expected http not to be probed when https succeeds, got %d hits", httpHits.Load())
+func TestProbeCandidateServices(t *testing.T) {
+	t.Run("checks destination namespace against configured scope", func(t *testing.T) {
+		cfg := &Config{AllowedNamespaces: []string{"istio-system"}, Insecure: true}
+		candidates := []backend.ServiceRef{{Name: "kiali", Namespace: "tenant-a", Port: 20001}}
+		_, ok := probeCandidateServices(t.Context(), candidates, cfg, config.BaseDefault(), "secret", &mockKialiInspector{})
+		if ok {
+			t.Fatal("expected an out-of-scope Service to be rejected")
 		}
 	})
 }

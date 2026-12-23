@@ -63,7 +63,7 @@ func InitGetPodPerformance() []api.ServerTool {
 }
 
 func getPodPerformanceHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}

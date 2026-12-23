@@ -40,10 +40,11 @@ func (s *ProviderInspectorTestSuite) SetupTest() {
 		return s.mockServer.Config(), nil
 	}
 
-	provider, err := NewProvider(s.T().Context(), config.New())
+	cfg := config.BaseDefault()
+	provider, err := NewProvider(s.T().Context(), cfg)
 	s.Require().NoError(err)
 	s.provider = provider
-	s.inspector = &providerInspector{provider: provider}
+	s.inspector = NewClusterInspector(provider, cfg)
 }
 
 func (s *ProviderInspectorTestSuite) TearDownTest() {
@@ -113,14 +114,14 @@ func (s *ProviderInspectorTestSuite) TestBearerToken() {
 		s.Require().NoError(err)
 		defer provider.Close()
 
-		token, err := NewClusterInspector(provider).BearerToken(s.T().Context()).Default()
+		token, err := NewClusterInspector(provider, config.BaseDefault()).BearerToken(s.T().Context()).Default()
 
 		s.Require().NoError(err)
 		s.Equal("file-token", token)
 
 		s.Run("prefers a derived request token over the token file", func() {
 			ctx := context.WithValue(s.T().Context(), OAuthAuthorizationHeader, "Bearer exchanged-token")
-			token, err := NewClusterInspector(provider).BearerToken(ctx).Default()
+			token, err := NewClusterInspector(provider, config.BaseDefault()).BearerToken(ctx).Default()
 
 			s.Require().NoError(err)
 			s.Equal("exchanged-token", token)

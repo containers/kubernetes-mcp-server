@@ -30,12 +30,14 @@ func TestPrometheusAndAlertmanagerCapBackendResponse(t *testing.T) {
 	serverCfg.MaxBackendResponseBytes.SetForTest(int64(len(promBody) - 1))
 
 	t.Run("prometheus", func(t *testing.T) {
-		params := newTestParams(context.Background(), &rest.Config{}, &Config{PrometheusURL: srv.URL})
+		params := newTestParams(context.Background(), &rest.Config{}, &Config{PrometheusURL: srv.URL, Insecure: true})
 		params.Config = serverCfg
-		client, err := getPromClient(params)
+		client, closeClient, err := getPromClient(params)
 		if err != nil {
 			t.Fatalf("client: %v", err)
 		}
+		defer closeClient()
+
 		_, err = client.ListMetrics(context.Background(), ".*")
 		var tooLarge *kubernetes.BackendResponseTooLargeError
 		if !errors.As(err, &tooLarge) {
@@ -44,12 +46,14 @@ func TestPrometheusAndAlertmanagerCapBackendResponse(t *testing.T) {
 	})
 
 	t.Run("alertmanager", func(t *testing.T) {
-		params := newTestParams(context.Background(), &rest.Config{}, &Config{AlertmanagerURL: srv.URL})
+		params := newTestParams(context.Background(), &rest.Config{}, &Config{AlertmanagerURL: srv.URL, Insecure: true})
 		params.Config = serverCfg
-		client, err := getAlertmanagerClient(params)
+		client, closeClient, err := getAlertmanagerClient(params)
 		if err != nil {
 			t.Fatalf("client: %v", err)
 		}
+		defer closeClient()
+
 		_, err = client.GetAlerts(context.Background(), nil, nil, nil, nil, nil, "")
 		var tooLarge *kubernetes.BackendResponseTooLargeError
 		if !errors.As(err, &tooLarge) {

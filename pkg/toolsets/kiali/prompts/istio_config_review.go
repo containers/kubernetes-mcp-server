@@ -42,7 +42,7 @@ func istioConfigReviewHandler(params api.PromptHandlerParams) (*api.PromptCallRe
 
 	klogutil.FromContext(params.Context).Info("Starting Istio config review...", "namespace", namespace)
 
-	kiali, err := kialiclient.NewKiali(params.Config, params.RESTConfig())
+	kiali, err := kialiclient.NewKiali(params.Context, params.Config, params.RESTConfig())
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/stretchr/testify/suite"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -27,6 +28,13 @@ func (m *mockInspector) Unstructured() api.AggregateUnstructured { return nil }
 func (m *mockInspector) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, m, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (m *mockInspector) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, m, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (m *mockInspector) GetTargets(context.Context) ([]string, error) {
 	return []string{""}, nil
 }

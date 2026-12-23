@@ -28,6 +28,14 @@ type ExtendedConfig interface {
 	Validate() error
 }
 
+// ProviderConfig is the interface that all kubernetes.Provider extensions must implement
+// if they have custom configuration.
+type ProviderConfig interface {
+	ExtendedConfig
+	// GetTargetDomain provides optional per-target DNS domain overrides.
+	GetTargetDomain(target string) string
+}
+
 // RequireTLSValidator is implemented by extended configs whose TLS settings
 // must stay consistent with the process-wide require_tls option.
 type RequireTLSValidator interface {

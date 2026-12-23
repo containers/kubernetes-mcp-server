@@ -45,14 +45,17 @@ func updateSilenceHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 		return api.NewToolCallResult("", err), nil
 	}
 
-	amClient, err := getAlertmanagerClient(params)
+	amClient, closeClient, err := getAlertmanagerClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Alertmanager client: %w", err)), nil
 	}
+	defer closeClient()
+
 	existing, err := amClient.GetSilence(params.Context, id)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	if existing == nil {
 		return api.NewToolCallResult("", fmt.Errorf("silence %s not found", id)), nil
 	}
@@ -61,6 +64,7 @@ func updateSilenceHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	in.ID = id
 	return postSilence(params, in)
 }
@@ -70,13 +74,17 @@ func deleteSilenceHandler(params api.ToolHandlerParams) (*api.ToolCallResult, er
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	amClient, err := getAlertmanagerClient(params)
+
+	amClient, closeClient, err := getAlertmanagerClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Alertmanager client: %w", err)), nil
 	}
+	defer closeClient()
+
 	if err := amClient.DeleteSilence(params.Context, id); err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(SilenceWriteOutput{SilenceID: id}, nil), nil
 }
 
@@ -92,10 +100,11 @@ func parseSilenceID(args map[string]any) (string, error) {
 }
 
 func postSilence(params api.ToolHandlerParams, in *silenceWriteInput) (*api.ToolCallResult, error) {
-	amClient, err := getAlertmanagerClient(params)
+	amClient, closeClient, err := getAlertmanagerClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to create Alertmanager client: %w", err)), nil
 	}
+	defer closeClient()
 
 	startsAt := strfmt.DateTime(in.StartsAt)
 	endsAt := strfmt.DateTime(in.EndsAt)
@@ -117,6 +126,7 @@ func postSilence(params api.ToolHandlerParams, in *silenceWriteInput) (*api.Tool
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(SilenceWriteOutput{SilenceID: silenceID}, nil), nil
 }
 

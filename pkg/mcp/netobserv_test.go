@@ -32,6 +32,7 @@ func (s *NetObservSuite) SetupTest() {
 		toolsets = ["%s"]
 		[toolset_configs.netobserv]
 		url = "%s"
+		insecure = true
 	`, s.toolsetName, s.mockServer.Config().Host)))
 	s.Require().NoError(err)
 	s.Cfg = cfg

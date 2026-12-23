@@ -289,6 +289,8 @@ type Config struct {
 	// If set to "in-cluster", the server will use the in-cluster config.
 	// A non-empty kubeconfig path selects the kubeconfig provider even when this is empty.
 	ClusterProviderStrategy Option[string]
+	// DefaultClusterDomain is the DNS domain for Service backends without a per-target override.
+	DefaultClusterDomain Option[string]
 	// ClusterAuthMode determines how the MCP server authenticates to the cluster.
 	// Valid values: "passthrough" (forward Authorization header, with optional exchange), "kubeconfig" (use kubeconfig credentials).
 	// If empty, defaults to passthrough: forwards the token when present, falls back to kubeconfig when absent.
@@ -398,7 +400,7 @@ type Config struct {
 	CARefreshInterval Option[time.Duration]
 
 	// Internal: parsed provider configs (not exposed to TOML as Option fields)
-	parsedClusterProviderConfigs map[string]ExtendedConfig
+	parsedClusterProviderConfigs map[string]ProviderConfig
 	// Internal: parsed toolset configs (not exposed to TOML as Option fields)
 	parsedToolsetConfigs map[string]ExtendedConfig
 	// Internal: which file last set cluster_provider_configs (for Dump / reload pin)
@@ -466,6 +468,8 @@ func newConfig() *Config {
 		ServerInstructions:      opt("server_instructions", "").desc("Instructions provided by the MCP server to clients"),
 		KubeConfig:              opt("kubeconfig", "").desc("Path to the kubeconfig file"),
 		ClusterProviderStrategy: opt("cluster_provider_strategy", "").desc("How the server finds clusters"),
+		DefaultClusterDomain: opt("default_cluster_domain", "cluster.local").reload().validate(validateClusterDomain).
+			desc("Default cluster DNS domain for discovered Service backends"),
 		ClusterAuthMode: opt("cluster_auth_mode", "").reload().validate(validateClusterAuthModeValue).
 			desc("How the MCP server authenticates to the cluster"),
 		DeniedResources:    opt("denied_resources", []GroupVersionKind(nil)).reload().desc("GVKs that tools must not access"),
@@ -523,7 +527,7 @@ func newConfig() *Config {
 }
 
 // GetProviderConfig returns the parsed cluster_provider_configs entry for strategy.
-func (c *Config) GetProviderConfig(strategy string) (ExtendedConfig, bool) {
+func (c *Config) GetProviderConfig(strategy string) (ProviderConfig, bool) {
 	cfg, ok := c.parsedClusterProviderConfigs[strategy]
 	return cfg, ok
 }
@@ -1265,7 +1269,7 @@ func rejectClusterProviderConfigsChange(prev, next *Config) error {
 }
 
 // equalExtendedMaps reports whether a and b contain the same parsed extension configs.
-func equalExtendedMaps(a, b map[string]ExtendedConfig) bool {
+func equalExtendedMaps[T ExtendedConfig](a, b map[string]T) bool {
 	if len(a) == 0 && len(b) == 0 {
 		return true
 	}
@@ -1291,36 +1295,29 @@ func (cfg *Config) Dump(ctx context.Context, prev *Config) {
 		}
 		logger.Info("config option", keys...)
 	})
-	cfg.dumpExtended(logger, extensionToolsetTable, cfg.parsedToolsetConfigs, cfg.toolsetConfigsSource, prev)
-	cfg.dumpExtended(logger, extensionProviderTable, cfg.parsedClusterProviderConfigs, cfg.clusterProviderConfigsSource, prev)
+	previous := cfg
+	if prev != nil {
+		previous = prev
+	}
+	dumpExtended(logger, extensionToolsetTable, cfg.parsedToolsetConfigs, cfg.toolsetConfigsSource, previous.parsedToolsetConfigs, previous.toolsetConfigsSource)
+	dumpExtended(logger, extensionProviderTable, cfg.parsedClusterProviderConfigs, cfg.clusterProviderConfigsSource, previous.parsedClusterProviderConfigs, previous.clusterProviderConfigsSource)
 }
 
-func (cfg *Config) dumpExtended(logger interface{ Info(string, ...any) }, name string, parsed map[string]ExtendedConfig, src Source, prev *Config) {
+func dumpExtended[T ExtendedConfig](logger interface{ Info(string, ...any) }, name string, parsed map[string]T, src Source, prevParsed map[string]T, prevSrc Source) {
 	if src == "" {
 		src = SourceDefault
 	}
 	keys := []any{"option", name, "value", describeExtended(parsed, src)}
-	if prev != nil {
-		var prevParsed map[string]ExtendedConfig
-		var prevSrc Source
-		if name == extensionToolsetTable {
-			prevParsed = prev.parsedToolsetConfigs
-			prevSrc = prev.toolsetConfigsSource
-		} else {
-			prevParsed = prev.parsedClusterProviderConfigs
-			prevSrc = prev.clusterProviderConfigsSource
+	if !equalExtendedMaps(parsed, prevParsed) {
+		if prevSrc == "" {
+			prevSrc = SourceDefault
 		}
-		if !equalExtendedMaps(parsed, prevParsed) {
-			if prevSrc == "" {
-				prevSrc = SourceDefault
-			}
-			keys = append(keys, "changed", true, "previous", describeExtended(prevParsed, prevSrc))
-		}
+		keys = append(keys, "changed", true, "previous", describeExtended(prevParsed, prevSrc))
 	}
 	logger.Info("config option", keys...)
 }
 
-func describeExtended(parsed map[string]ExtendedConfig, src Source) string {
+func describeExtended[T ExtendedConfig](parsed map[string]T, src Source) string {
 	names := make([]string, 0, len(parsed))
 	for name := range parsed {
 		names = append(names, name)

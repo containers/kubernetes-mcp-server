@@ -111,6 +111,7 @@ toolsets = ["observability/metrics"]
 [toolset_configs."observability/metrics"]
 prometheus_url = "http://prometheus-k8s.monitoring.svc:9090"
 alertmanager_url = "http://alertmanager-main.monitoring.svc:9093"
+insecure = true
 `
 }
 
@@ -122,6 +123,7 @@ toolsets = ["observability/traces"]
 
 [toolset_configs."observability/traces"]
 allowed_namespaces = ["tracing"]
+insecure = true
 `
 }
 
@@ -133,6 +135,7 @@ toolsets = ["observability/logs"]
 
 [toolset_configs."observability/logs"]
 allowed_namespaces = ["obs-loki"]
+insecure = true
 `
 }
 
@@ -152,13 +155,16 @@ toolsets = ["observability/metrics", "observability/traces", "observability/logs
 
 [toolset_configs."observability/traces"]
 allowed_namespaces = ["tracing"]
+insecure = true
 
 [toolset_configs."observability/logs"]
 allowed_namespaces = ["obs-loki"]
+insecure = true
 
 [toolset_configs."observability/metrics"]
 prometheus_url = "http://prometheus-k8s.monitoring.svc:9090"
 alertmanager_url = "http://alertmanager-main.monitoring.svc:9093"
+insecure = true
 `
 }
 

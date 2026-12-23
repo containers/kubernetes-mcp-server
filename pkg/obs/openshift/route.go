@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -19,12 +20,13 @@ type RouteClient struct{}
 
 var _ tracesdiscovery.EndpointResolver = (*RouteClient)(nil)
 
-func (c *RouteClient) ResolveEndpoint(ctx context.Context, client dynamic.Interface, namespace, routeName string) (string, error) {
+func (c *RouteClient) ResolveEndpoint(ctx context.Context, client dynamic.Interface, namespace, routeName string) (*backend.RouteRef, error) {
 	host, err := c.GetRouteHost(ctx, client, namespace, routeName)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return "https://" + host, nil
+
+	return &backend.RouteRef{Namespace: namespace, Host: host}, nil
 }
 
 func (c *RouteClient) GetRouteHost(ctx context.Context, client dynamic.Interface, namespace, routeName string) (string, error) {

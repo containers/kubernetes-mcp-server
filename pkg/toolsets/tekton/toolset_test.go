@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets/tekton"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -18,6 +19,13 @@ func (p *filteringProvider) Unstructured() api.AggregateUnstructured { return ni
 func (p *filteringProvider) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, p, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (p *filteringProvider) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, p, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (p *filteringProvider) ServerResourcesForGroup(ctx context.Context, group string) api.Results[[]*metav1.APIResourceList] {
 	return api.NewResults(ctx, p, func(context.Context, string) ([]*metav1.APIResourceList, error) {
 		list := &metav1.APIResourceList{}

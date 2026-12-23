@@ -14,6 +14,7 @@ import (
 
 	"github.com/containers/kubernetes-mcp-server/internal/test"
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	configuration "github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
@@ -490,7 +491,7 @@ func (s *ToolsetsSuite) TestAllCapabilitiesDeclareRBACMetadata() {
 	s.Require().NoError(err, "Expected no error creating kubernetes target provider")
 	s.T().Cleanup(provider.Close)
 	toolsetContext := api.ToolsetContext{
-		Inspector: kubernetes.NewClusterInspector(provider),
+		Inspector: kubernetes.NewClusterInspector(provider, s.Cfg),
 		Config:    s.Cfg,
 	}
 	for _, toolset := range s.originalToolsets {
@@ -587,6 +588,13 @@ func (f *fakeProvider) Unstructured() api.AggregateUnstructured { return f }
 func (f *fakeProvider) BearerToken(ctx context.Context) api.Results[string] {
 	return api.NewResults(ctx, f, func(context.Context, string) (string, error) { return "", nil })
 }
+
+func (f *fakeProvider) ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) api.Results[backend.Target] {
+	return api.NewResults(ctx, f, func(ctx context.Context, _ string) (backend.Target, error) {
+		return policy.Resolve(ctx, ref)
+	})
+}
+
 func (f *fakeProvider) ServerResourcesForGroup(ctx context.Context, _ string) api.Results[[]*metav1.APIResourceList] {
 	return api.NewResults(ctx, f, func(context.Context, string) ([]*metav1.APIResourceList, error) {
 		return []*metav1.APIResourceList{{APIResources: []metav1.APIResource{

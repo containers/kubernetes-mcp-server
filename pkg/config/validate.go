@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/util/validation"
+
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/output"
 	"github.com/containers/kubernetes-mcp-server/pkg/tlsutil"
@@ -88,6 +90,13 @@ func (c *Config) Validate(ctx context.Context) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func validateClusterDomain(domain string) error {
+	if domain != "" && len(validation.IsDNS1123Subdomain(domain)) != 0 {
+		return fmt.Errorf("invalid cluster DNS domain %q", domain)
+	}
+	return nil
 }
 
 func validateListOutput(v string) error {
@@ -267,10 +276,10 @@ func (c *Config) ValidateRequireTLS() error {
 	return errors.Join(errs...)
 }
 
-func validateExtendedRequireTLS(cfgs map[string]ExtendedConfig, table string, requireTLS bool) error {
+func validateExtendedRequireTLS[T ExtendedConfig](cfgs map[string]T, table string, requireTLS bool) error {
 	var errs []error
 	for _, name := range slices.Sorted(maps.Keys(cfgs)) {
-		v, ok := cfgs[name].(RequireTLSValidator)
+		v, ok := ExtendedConfig(cfgs[name]).(RequireTLSValidator)
 		if !ok {
 			continue
 		}
@@ -303,10 +312,10 @@ func (c *Config) ValidateClusterAuthMode() error {
 // validateExtendedClusterAuth applies the cluster auth rules to extended
 // configs that configure token exchange (for example per-target exchange
 // under cluster_provider_configs.kubeconfig).
-func validateExtendedClusterAuth(cfgs map[string]ExtendedConfig, table string, requireOAuth bool, clusterAuthMode string) error {
+func validateExtendedClusterAuth[T ExtendedConfig](cfgs map[string]T, table string, requireOAuth bool, clusterAuthMode string) error {
 	var errs []error
 	for _, name := range slices.Sorted(maps.Keys(cfgs)) {
-		v, ok := cfgs[name].(ClusterAuthValidator)
+		v, ok := ExtendedConfig(cfgs[name]).(ClusterAuthValidator)
 		if !ok {
 			continue
 		}

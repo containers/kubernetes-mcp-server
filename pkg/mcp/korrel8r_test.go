@@ -1,9 +1,11 @@
 package mcp
 
 import (
+	"encoding/pem"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	k8rmcp "github.com/korrel8r/korrel8r/pkg/mcp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/suite"
+	"k8s.io/client-go/tools/clientcmd"
 )
 
 type Korrel8rSuite struct {
@@ -23,7 +26,7 @@ func TestKorrel8rMCP(t *testing.T) { suite.Run(t, new(Korrel8rSuite)) }
 
 func (s *Korrel8rSuite) SetupTest() {
 	s.BaseMcpSuite.SetupTest()
-	s.backend = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.backend = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1alpha1/domains" {
 			http.NotFound(w, r)
 			return
@@ -31,6 +34,14 @@ func (s *Korrel8rSuite) SetupTest() {
 		_, _ = w.Write([]byte(`[{"name":"k8s"}]`))
 	}))
 	kubeConfig := s.Cfg.KubeConfig.Get()
+	raw, err := clientcmd.LoadFromFile(kubeConfig)
+	s.Require().NoError(err)
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.backend.Certificate().Raw})
+	for _, cluster := range raw.Clusters {
+		cluster.CertificateAuthorityData = append(cluster.CertificateAuthorityData, ca...)
+	}
+	kubeConfig = filepath.Join(s.T().TempDir(), "kubeconfig")
+	s.Require().NoError(clientcmd.WriteToFile(*raw, kubeConfig))
 	listOutput := s.Cfg.ListOutput.Get()
 	readOnly := s.Cfg.ReadOnly.Get()
 	toolsetNames := s.Cfg.Toolsets.Get()

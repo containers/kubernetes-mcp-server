@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/dynamic"
 )
@@ -18,7 +20,7 @@ type LokiInstance struct {
 	Namespace string `json:"lokiNamespace"`
 	Name      string `json:"lokiName"`
 	Status    string `json:"status"`
-	baseURL   string
+	backend   backend.Reference
 }
 
 // ListInstances lists Loki instances cluster-wide.
@@ -45,19 +47,16 @@ func ListInstancesInNamespace(ctx context.Context, k8sClient dynamic.Interface, 
 			return nil, fmt.Errorf("failed to parse LokiStack: %w", err)
 		}
 
-		tenantsMode := ""
-		if stack.Spec.Tenants != nil {
-			tenantsMode = stack.Spec.Tenants.Mode
-		}
-		baseURL, err := resolveBaseURL(ctx, k8sClient, resolver, stack.Namespace, stack.Name, tenantsMode)
+		ref, err := resolveGateway(ctx, k8sClient, resolver, &stack)
 		if err != nil {
 			return nil, err
 		}
+
 		instances = append(instances, LokiInstance{
 			Namespace: stack.Namespace,
 			Name:      stack.Name,
 			Status:    getStatusFromConditions(stack.Status.Conditions),
-			baseURL:   baseURL,
+			backend:   ref,
 		})
 	}
 
@@ -73,21 +72,51 @@ func FindInstanceByName(instances []LokiInstance, namespace, name string) (LokiI
 	return LokiInstance{}, fmt.Errorf("LokiStack %s/%s not found", namespace, name)
 }
 
-func resolveBaseURL(ctx context.Context, k8sClient dynamic.Interface, resolver GatewayResolver, namespace, stackName, tenantsMode string) (string, error) {
-	if resolver != nil {
-		return resolver.ResolveGatewayURL(ctx, k8sClient, namespace, stackName, tenantsMode)
+func resolveGateway(ctx context.Context, client dynamic.Interface, resolver GatewayResolver, stack *LokiStack) (backend.Reference, error) {
+	mode := ""
+	if stack.Spec.Tenants != nil {
+		mode = stack.Spec.Tenants.Mode
 	}
-	return ServiceDNSGatewayURL(namespace, stackName, tenantsMode), nil
+	if resolver != nil {
+		return resolver.ResolveGateway(ctx, client, stack.Namespace, stack.Name, mode)
+	}
+	return GatewayService(stack.Namespace, stack.Name, mode), nil
 }
 
-// ServiceDNSGatewayURL is the in-cluster LokiStack gateway URL.
-// OpenShift tenant modes use HTTPS and /api/logs/v1 (service CA).
-func ServiceDNSGatewayURL(namespace, stackName, tenantsMode string) string {
-	gatewaySvcName := fmt.Sprintf("%s-gateway-http", stackName)
-	if strings.HasPrefix(tenantsMode, OpenShiftTenantModePrefix) {
-		return fmt.Sprintf("https://%s.%s.svc:8080/api/logs/v1", gatewaySvcName, namespace)
+// GetGateway lists the selected LokiStack and discovers its gateway reference,
+// preserving the list-only RBAC requirement for discovered queries.
+func GetGateway(ctx context.Context, client dynamic.Interface, resolver GatewayResolver, namespace, name string) (backend.Reference, error) {
+	list, err := client.Resource(lokiStackGVR).Namespace(namespace).List(ctx, metav1.ListOptions{
+		FieldSelector: fields.OneTermEqualSelector("metadata.name", name).String(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list LokiStacks: %w", err)
 	}
-	return fmt.Sprintf("http://%s.%s.svc:8080", gatewaySvcName, namespace)
+
+	for _, item := range list.Items {
+		if item.GetNamespace() != namespace || item.GetName() != name {
+			continue
+		}
+
+		var stack LokiStack
+		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(item.Object, &stack); err != nil {
+			return nil, fmt.Errorf("failed to parse LokiStack: %w", err)
+		}
+
+		return resolveGateway(ctx, client, resolver, &stack)
+	}
+
+	return nil, fmt.Errorf("LokiStack %s/%s not found", namespace, name)
+}
+
+// GatewayService derives the gateway Service for a LokiStack tenants mode.
+func GatewayService(namespace, stackName, tenantsMode string) *backend.ServiceRef {
+	service := &backend.ServiceRef{Name: stackName + "-gateway-http", Namespace: namespace, Port: 8080, Scheme: "http"}
+	if strings.HasPrefix(tenantsMode, OpenShiftTenantModePrefix) {
+		service.Scheme = "https"
+		service.BasePath = "/api/logs/v1"
+	}
+	return service
 }
 
 func getStatusFromConditions(conditions []metav1.Condition) string {
@@ -99,6 +128,6 @@ func getStatusFromConditions(conditions []metav1.Condition) string {
 	return ""
 }
 
-func (l *LokiInstance) GetURL() string {
-	return l.baseURL
+func (l *LokiInstance) Reference() backend.Reference {
+	return l.backend
 }

@@ -1,6 +1,8 @@
 # NetObserv integration
 
-This server exposes tools that call the [NetObserv](https://github.com/netobserv-network-observability/netobserv-operator) console plugin backend API (flows, metrics, export). The toolset targets OpenShift clusters with the NetObserv operator installed; other Kubernetes distributions work when you set `[toolset_configs.netobserv].url` explicitly.
+This server exposes tools that call the [NetObserv](https://github.com/netobserv-network-observability/netobserv-operator) console plugin backend API (flows, metrics, export). The toolset targets OpenShift clusters with the NetObserv operator installed. On other Kubernetes distributions, use an HTTPS endpoint or explicitly allow HTTP as described under [TLS](#tls).
+
+For upgrade steps, see [Backend connection changes](configuration-changes.md#backend-connection-changes).
 
 Namespace and workload discovery use the **core** Kubernetes toolset; Prometheus rules and Alertmanager silences belong in the **observability/metrics** toolset, not here.
 
@@ -24,7 +26,7 @@ toolsets = ["core", "netobserv"]
 # port = 9001
 ```
 
-When `netobserv` is listed in `toolsets`, configuration is loaded from `[toolset_configs.netobserv]` if present. Without `url`, the in-cluster plugin URL defaults to `https://netobserv-plugin.netobserv.svc.cluster.local:9001` on OpenShift and `http://…` on other clusters. On OpenShift, the projected service CA at `/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt` is used when present. For port-forward or custom TLS, set `insecure` or `certificate_authority` in config.
+When `netobserv` is listed in `toolsets`, configuration is loaded from `[toolset_configs.netobserv]` if present. With default settings and no `url`, the plugin endpoint is `https://netobserv-plugin.netobserv.svc.cluster.local:9001`. On OpenShift, the projected service CA at `/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt` is used when present. FlowCollector detection may select the Service and port, but cannot authorize a different namespace: set `namespace` explicitly for installations outside `netobserv`.
 
 ### Cluster compatibility filtering
 
@@ -113,7 +115,9 @@ Grant the release ServiceAccount permission to:
 
 ### TLS
 
-On OpenShift, synthesized plugin URLs use HTTPS. Mount the pod service account so the server can use the cluster service CA. For a custom `url` over HTTPS, set `certificate_authority` or `insecure = true` (development only).
+Verified HTTPS is the default on all clusters. Trust combines system roots, Kubernetes REST-config CA data/files, and the configured `certificate_authority` (including the optional OpenShift service CA). HTTP and unverified HTTPS require explicit `insecure = true` and emit a warning; `require_tls = true` rejects that setting. On non-OpenShift clusters, synthesized URLs use HTTP only with `insecure = true`. Requests are bound to the authorized backend's origin and base path and do not follow redirects.
+
+On OpenShift, synthesized URLs stay HTTPS even with `insecure = true`. To connect to an HTTP-only plugin there, also set `url` to its `http://` endpoint and leave top-level `require_tls = false`.
 
 Global `tls_min_version` / `tls_cipher_suites` (and `TLS_MIN_VERSION` / `TLS_CIPHER_SUITES` env overrides) apply to the NetObserv HTTP client. See [configuration.md](configuration.md#server-settings).
 
@@ -122,10 +126,10 @@ Global `tls_min_version` / `tls_cipher_suites` (and `TLS_MIN_VERSION` / `TLS_CIP
 | Field | Default (OpenShift in-cluster) | Description |
 |-------|--------------------------------|-------------|
 | `url` | built from `namespace` / `service` / `port` | Plugin base URL |
-| `namespace` | `netobserv` | Plugin Service namespace |
+| `namespace` | `netobserv` | Trusted plugin Service namespace; detected destinations must remain in this namespace |
 | `service` | `netobserv-plugin` | Plugin Service name |
 | `port` | `9001` | Plugin port |
-| `insecure` | `true` if service CA file missing | Skip TLS verify (avoid in production) |
+| `insecure` | `false` | Explicitly permit HTTP or unverified HTTPS; rejected with `require_tls = true` |
 | `certificate_authority` | auto: service CA on OCP | CA file path for HTTPS |
 | `loki_enabled` | autodetected | Manual Loki enablement override when FlowCollector detection is unavailable or needs overriding |
 | `loki_mode` | autodetected | Manual Loki mode override, such as `LokiStack`, `Manual`, or `Monolithic` |
@@ -149,7 +153,9 @@ Port-forward the plugin Service, then run MCP locally with `KUBECONFIG` after `o
 | Symptom | What to check |
 |---------|----------------|
 | `netobserv plugin URL not configured` | Enable toolset; on non-OCP set `url` or `namespace` / `service` / `port` |
-| `certificate_authority is required for https` | Set `certificate_authority`, ensure service CA is mounted, or `insecure = true` (dev only) |
+| Unknown CA | Set `certificate_authority` or ensure the service CA is mounted; system and REST-config roots are also trusted |
+| Namespace is not explicitly trusted | Set `namespace` to the platform-managed namespace hosting the plugin |
+| HTTP requires insecure transport permission | Use verified HTTPS, or explicitly opt into `insecure = true` for development |
 | 401/403 from plugin | ServiceAccount RBAC must allow NetObserv API access for that token |
 | HTTP MCP 401 on all requests | `require_oauth = true` without an OAuth proxy in front of the server — disable `require_oauth` or add OAuth termination |
 

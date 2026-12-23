@@ -18,15 +18,16 @@ const (
 // DefaultPluginServiceCAPath is the OpenShift-projected service-serving CA bundle.
 const DefaultPluginServiceCAPath = "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
 
-// DefaultPluginURL returns the in-cluster Service URL using HTTPS on OpenShift and HTTP otherwise.
+// DefaultPluginURL returns the in-cluster Service URL with default TLS settings.
+// HTTPS is the default on every cluster.
 func DefaultPluginURL(isOpenShift bool) string {
-	return BuildPluginURL(DefaultPluginNamespace, DefaultPluginService, DefaultPluginPort, isOpenShift)
+	return (&Config{}).ResolvedURL(isOpenShift)
 }
 
-// BuildPluginURL builds a URL for the console plugin backend Service.
-func BuildPluginURL(namespace, service string, port int, isOpenShift bool) string {
+// BuildPluginURL builds a URL for the console plugin backend Service using the selected transport.
+func BuildPluginURL(namespace, service string, port int, useTLS bool) string {
 	scheme := "http"
-	if isOpenShift {
+	if useTLS {
 		scheme = "https"
 	}
 	return fmt.Sprintf("%s://%s.%s.svc.cluster.local:%d", scheme, service, namespace, port)

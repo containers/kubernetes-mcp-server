@@ -7,26 +7,21 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net"
-	"net/http"
-	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
 	"github.com/google/jsonschema-go/jsonschema"
-	k8rauth "github.com/korrel8r/korrel8r/pkg/api/auth"
 	k8rmcp "github.com/korrel8r/korrel8r/pkg/mcp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	k8sschema "k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/rest"
 )
 
 const ToolsetName = "observability/korrel8r"
@@ -64,18 +59,16 @@ func (c *Config) getTimeout() time.Duration {
 	return c.Timeout
 }
 
-// parseURL returns the validated backend URL.
-func (c *Config) parseURL() (*url.URL, error) {
-	u, err := url.Parse(c.URL)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return nil, fmt.Errorf("invalid korrel8r url %q: an http(s) URL is required", c.URL)
+func (c *Config) resolveTarget(ctx context.Context) (backend.Target, error) {
+	endpoint := strings.TrimRight(c.URL, "/")
+	return (backend.Policy{URL: endpoint}).Resolve(ctx, &backend.URLRef{URL: endpoint})
+}
+
+func (c *Config) ValidateRequireTLS(requireTLS bool) error {
+	if !requireTLS {
+		return nil
 	}
-	// The upstream client concatenates baseURL and its API paths as strings.
-	// Queries, fragments and userinfo would be misplaced or leak credentials.
-	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(c.URL, "#") {
-		return nil, fmt.Errorf("invalid korrel8r url %q: userinfo, query and fragment are not supported", c.URL)
-	}
-	return u, nil
+	return config.ValidateURLRequiresTLS(c.URL, "Korrel8r URL")
 }
 
 func (c *Config) Validate() error {
@@ -87,7 +80,7 @@ func (c *Config) Validate() error {
 	if c.Timeout < 0 {
 		return fmt.Errorf("invalid korrel8r timeout %v: must not be negative", c.Timeout)
 	}
-	_, err := c.parseURL()
+	_, err := c.resolveTarget(context.Background())
 	return err
 }
 
@@ -103,14 +96,12 @@ func init() {
 }
 
 // Toolset adapts the upstream Korrel8r tools. The zero value is ready to use.
-type Toolset struct {
-	mu      sync.Mutex
-	backend *backend // Most recently used backend, shared by all callers.
-}
+type Toolset struct{}
 
 var (
-	_ api.Toolset           = (*Toolset)(nil)
-	_ config.ExtendedConfig = (*Config)(nil)
+	_ api.Toolset                = (*Toolset)(nil)
+	_ config.ExtendedConfig      = (*Config)(nil)
+	_ config.RequireTLSValidator = (*Config)(nil)
 )
 
 func (*Toolset) GetName() string { return ToolsetName }
@@ -220,24 +211,27 @@ func schema(v any) *jsonschema.Schema {
 func (ts *Toolset) handler(name string) api.ToolHandlerFunc {
 	return func(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 		ctx := params.Context
-		b, token, err := ts.getBackend(params)
+		client, closeClient, err := getClient(params)
 		if err != nil {
 			// An unconfigured toolset is a user configuration state, not a server fault.
 			klogutil.FromContext(ctx).V(1).Info("Korrel8r client unavailable", "tool", name, "error", err.Error())
 			return api.NewToolCallResult("", err), nil
 		}
-		binding := bind(b.client, name)
-		ctx = k8rauth.WithToken(ctx, token)
+		defer closeClient()
+
+		binding := bind(client, name)
 		args, err := json.Marshal(params.GetArguments())
 		if err != nil {
 			return nil, fmt.Errorf("marshal korrel8r arguments: %w", err)
 		}
+
 		// Upstream reports tool failures in the result, not as an error.
 		result, err := binding.Handler(ctx,
 			&mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name, Arguments: args}})
 		if err != nil {
 			return nil, err
 		}
+
 		rewriteResult(result)
 		return convertResult(result)
 	}
@@ -268,154 +262,58 @@ func rewriteResult(result *mcp.CallToolResult) {
 	}
 }
 
-// The client and its credential-free transport are shared across callers.
-// Each request supplies its own bearer token through its context.
-type backend struct {
-	key       backendKey
-	transport http.RoundTripper
-	client    *k8rmcp.Client
-}
-
-// backendKey holds every input that is fixed when a backend is built.
-// Options read live on each request (require_tls, max_backend_response_bytes)
-// are read from the server config, which is part of the key.
-type backendKey struct {
-	serverConfig  *config.Config
-	url           string
-	timeout       time.Duration
-	tlsMinVersion string
-	cipherSuites  string
-	caData        string
-	caFile        string
-}
-
-// getBackend returns the backend for the current configuration and the
-// caller's bearer token. Only the most recently used backend is kept: the
-// configuration rarely changes, and a replaced backend's idle connections are closed.
-func (ts *Toolset) getBackend(params api.ToolHandlerParams) (*backend, string, error) {
+// getClient binds a client to this invocation's selected backend and identity.
+func getClient(params api.ToolHandlerParams) (*k8rmcp.Client, func(), error) {
 	c, ok := params.GetToolsetConfig(ToolsetName)
 	if !ok {
-		return nil, "", fmt.Errorf("korrel8r endpoint not configured: set [toolset_configs.%q].url", ToolsetName)
+		return nil, nil, fmt.Errorf("korrel8r endpoint not configured: set [toolset_configs.%q].url", ToolsetName)
 	}
+
 	cfg, ok := c.(*Config)
 	if !ok {
-		return nil, "", fmt.Errorf("invalid korrel8r configuration type %T", c)
+		return nil, nil, fmt.Errorf("invalid korrel8r configuration type %T", c)
 	}
-	u, err := cfg.parseURL()
-	if err != nil {
-		return nil, "", err
-	}
+
 	if params.Config == nil {
-		return nil, "", fmt.Errorf("no server config available")
+		return nil, nil, fmt.Errorf("no server config available")
 	}
+
+	if err := cfg.ValidateRequireTLS(params.Config.RequireTLS.Get()); err != nil {
+		return nil, nil, err
+	}
+
+	target, err := cfg.resolveTarget(params.Context)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	restConfig := params.RESTConfig()
 	if restConfig == nil {
-		return nil, "", fmt.Errorf("no REST config available")
+		return nil, nil, fmt.Errorf("no REST config available")
 	}
+
 	token, err := auth.ReadToken(params.Context, restConfig, cfg.getAuthMode())
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	useTLS := u.Scheme == "https"
+
 	if token == "" && cfg.getAuthMode() == auth.AuthModeKubeConfig {
 		klogutil.FromContext(params.Context).V(1).Info("Korrel8r kubeconfig auth has no bearer token; client certificates and exec plugins are not forwarded")
 	}
-	if token != "" && !useTLS {
-		klogutil.FromContext(params.Context).V(1).Info("Korrel8r endpoint is not HTTPS; the bearer token is not sent")
-	}
-	key := backendKey{
-		serverConfig:  params.Config,
-		url:           strings.TrimRight(u.String(), "/"),
-		timeout:       cfg.getTimeout(),
-		tlsMinVersion: params.Config.TLSMinVersion.Get(),
-		cipherSuites:  strings.Join(params.Config.TLSCipherSuites.Get(), ","),
-		caData:        string(restConfig.CAData),
-		caFile:        restConfig.CAFile,
-	}
-	ts.mu.Lock()
-	defer ts.mu.Unlock()
-	if ts.backend != nil && ts.backend.key == key {
-		return ts.backend, token, nil
-	}
-	b, err := newBackend(params.Context, key, restConfig, u, useTLS)
-	if err != nil {
-		return nil, "", err
-	}
-	if ts.backend != nil {
-		closeIdleConnections(ts.backend.transport)
-	}
-	ts.backend = b
-	return b, token, nil
-}
 
-func newBackend(ctx context.Context, key backendKey, restConfig *rest.Config, endpoint *url.URL, useTLS bool) (*backend, error) {
-	// Build a transport without credentials: the kubeconfig auth mode with
-	// the bearer token removed keeps only the TLS policy and CA trust.
-	noCredentials := rest.CopyConfig(restConfig)
-	noCredentials.BearerToken, noCredentials.BearerTokenFile = "", ""
-	transport, err := auth.BuildRoundTripper(ctx, key.serverConfig, noCredentials, auth.AuthModeKubeConfig, useTLS, false)
+	httpClient, err := auth.NewClientWithToken(params.Config, restConfig, target, token, cfg.getTimeout())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	// As for the other observability backends, bearer tokens are sent only over TLS.
-	rt := transport
-	if useTLS {
-		rt = &credentialsRoundTripper{origin: origin(endpoint), next: k8rauth.Wrap(transport)}
-	}
-	rt = kubernetes.NewBackendResponseRoundTripper(rt, kubernetes.LiveBackendLimit(key.serverConfig))
-	httpClient := auth.NewHTTPClient(rt, key.timeout)
-	client := k8rmcp.NewClient(key.url, httpClient)
+
+	bounded := *httpClient
+	bounded.Transport = kubernetes.NewBackendResponseRoundTripper(httpClient.Transport, kubernetes.LiveBackendLimit(params.Config))
+	client := k8rmcp.NewClient(strings.TrimRight(target.URL(), "/"), &bounded)
 	// The transport enforces the live max_backend_response_bytes, including
 	// "0 = unlimited". Upstream treats 0 as its own 8 MiB default, so disable
 	// its limit instead. It reads limit+1 bytes, so MaxInt64 would overflow.
 	client.MaxResponseBytes = math.MaxInt64 - 1
-	return &backend{key: key, transport: transport, client: client}, nil
-}
-
-// credentialsRoundTripper attaches the caller's bearer token, which next reads
-// from the request context, only to requests for the configured HTTPS origin.
-// The HTTP client strips Authorization on cross-host redirects, but next would
-// add it again, so a redirect elsewhere fails rather than leak the token.
-type credentialsRoundTripper struct {
-	origin string
-	next   http.RoundTripper
-}
-
-func (t *credentialsRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
-	if k8rauth.ContextToken(req.Context()) != "" && (req.URL == nil || origin(req.URL) != t.origin) {
-		if req.Body != nil {
-			_ = req.Body.Close()
-		}
-		return nil, fmt.Errorf("refusing to send credentials to %s: only %s is trusted", req.URL.Redacted(), t.origin)
-	}
-	return t.next.RoundTrip(req)
-}
-
-// origin returns the normalized scheme://host:port of u.
-func origin(u *url.URL) string {
-	scheme := strings.ToLower(u.Scheme)
-	port := u.Port()
-	if port == "" {
-		switch scheme {
-		case "https":
-			port = "443"
-		case "http":
-			port = "80"
-		}
-	}
-	return scheme + "://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
-}
-
-// closeIdleConnections closes idle connections of a transport built by
-// auth.BuildRoundTripper without credentials: a TLS-enforcing wrapper
-// around an *http.Transport.
-func closeIdleConnections(rt http.RoundTripper) {
-	if t, ok := rt.(*config.TLSEnforcingTransport); ok {
-		rt = t.Base
-	}
-	if c, ok := rt.(interface{ CloseIdleConnections() }); ok {
-		c.CloseIdleConnections()
-	}
+	return client, httpClient.CloseIdleConnections, nil
 }
 
 // convertResult adapts a Korrel8r MCP SDK result to this server's tool result.

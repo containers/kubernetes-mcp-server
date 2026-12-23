@@ -2,7 +2,6 @@ package kiali
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -102,18 +101,6 @@ func TestNamespacesForServiceDNSProbe(t *testing.T) {
 		}
 	})
 
-	t.Run("wildcard omits non-DNS1123 CR deployment namespaces", func(t *testing.T) {
-		crs := []*KialiCR{{
-			ObjectMeta: metav1.ObjectMeta{Name: "kiali", Namespace: "tenant-a"},
-			Spec: KialiSpec{
-				Deployment: KialiDeploymentSpec{Namespace: "x@example.test/"},
-			},
-		}}
-		got := namespacesForServiceDNSProbe([]string{DiscoveryAllNamespacesWildcard}, crs)
-		if len(got) != 0 {
-			t.Fatalf("expected no probe namespaces for invalid deployment namespace, got %v", got)
-		}
-	})
 }
 
 func TestDeploymentNamespaceFromCR(t *testing.T) {
@@ -127,45 +114,19 @@ func TestDeploymentNamespaceFromCR(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects non-DNS1123 namespaces", func(t *testing.T) {
-		for _, ns := range []string{
-			"x@example.test/",
-			"example.test:443#",
-			"not_a_label:80#",
-		} {
-			cr := &KialiCR{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a"},
-				Spec:       KialiSpec{Deployment: KialiDeploymentSpec{Namespace: ns}},
-			}
-			if got := deploymentNamespaceFromCR(cr); got != "" {
-				t.Fatalf("expected empty for %q, got %q", ns, got)
-			}
-		}
-	})
 }
 
-func TestWellKnownInternalURLs(t *testing.T) {
-	urls := wellKnownInternalURLs([]string{"istio-system", "mesh"}, false)
-	if len(urls) != 8 {
-		t.Fatalf("expected 8 URLs, got %v", urls)
+func TestWellKnownServices(t *testing.T) {
+	services := wellKnownServices([]string{"istio-system", "mesh"}, false)
+	if len(services) != 8 {
+		t.Fatalf("expected 8 candidates, got %v", services)
 	}
-	if urls[0] != "https://kiali.istio-system.svc:20001" {
-		t.Errorf("unexpected first URL: %s", urls[0])
+	if services[0].Namespace != "istio-system" || services[4].Namespace != "mesh" {
+		t.Fatalf("unexpected namespace selection: %v", services)
 	}
-	if urls[4] != "https://kiali.mesh.svc:20001" {
-		t.Errorf("unexpected fifth URL: %s", urls[4])
-	}
-
-	t.Run("skips non-DNS1123 namespaces", func(t *testing.T) {
-		invalidNS := "x@example.test/"
-		urls := wellKnownInternalURLs([]string{"istio-system", invalidNS, "mesh"}, true)
-		if len(urls) != 4 {
-			t.Fatalf("expected 4 https URLs from valid namespaces only, got %v", urls)
+	for _, service := range services {
+		if service.Name != "kiali" || service.Port != 20001 {
+			t.Errorf("unexpected default Service: %+v", service)
 		}
-		for _, u := range urls {
-			if strings.Contains(u, "@") || strings.Contains(u, invalidNS) {
-				t.Fatalf("invalid namespace leaked into candidates: %v", urls)
-			}
-		}
-	})
+	}
 }

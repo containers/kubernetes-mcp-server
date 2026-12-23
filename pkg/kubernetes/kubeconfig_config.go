@@ -13,9 +13,10 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/tokenexchange"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-// KubeConfigProviderConfig holds per-target token exchange configuration for
+// KubeConfigProviderConfig holds per-target configuration for
 // the kubeconfig cluster provider. It is registered under
 // cluster_provider_configs and keyed by kubeconfig context name:
 //
@@ -27,25 +28,30 @@ import (
 //	audience = "spoke-cluster"
 //	scopes = ["mcp:spoke"]
 //
-// Every target carries a complete, self-contained token exchange
+// Each target may carry a complete, self-contained token exchange
 // configuration: nothing is inherited from the global [token_exchange] block,
 // so different contexts can exchange against different identity providers.
-// A context without a target entry uses the global [token_exchange]
+// A context without per-target exchange settings uses the global [token_exchange]
 // configuration (if any) unchanged.
 type KubeConfigProviderConfig struct {
 	// TokenExchangeStrategy selects the token exchange implementation used
-	// for every target (e.g. rfc8693). Required when any target is
-	// configured; unused otherwise.
+	// for every target (e.g. rfc8693). Required when any target configures
+	// token exchange; unused otherwise.
 	TokenExchangeStrategy string `toml:"token_exchange_strategy,omitempty"`
-	// Targets holds per-context token exchange configuration, keyed by
+	// Targets holds per-context configuration, keyed by
 	// kubeconfig context name.
 	Targets map[string]KubeConfigTargetConfig `toml:"targets,omitempty"`
 }
 
-// KubeConfigTargetConfig is a complete token exchange configuration for one
-// kubeconfig context. TokenURL is required; the remaining fields are
-// optional and default to the strategy's own defaults.
+// KubeConfigTargetConfig configures one kubeconfig context. The embedded pointer
+// keeps exchange fields flat in TOML and nil when only cluster_domain is set.
 type KubeConfigTargetConfig struct {
+	ClusterDomain string `toml:"cluster_domain,omitempty"`
+	*KubeConfigTargetTokenExchangeConfig
+}
+
+// KubeConfigTargetTokenExchangeConfig is a complete, self-contained exchange.
+type KubeConfigTargetTokenExchangeConfig struct {
 	// TokenURL is the token-exchange endpoint for this target. Required.
 	TokenURL string `toml:"token_url,omitempty"`
 	// Audience is the audience requested during token exchange.
@@ -78,6 +84,7 @@ type KubeConfigTargetClientAuth struct {
 }
 
 var _ config.ExtendedConfig = (*KubeConfigProviderConfig)(nil)
+var _ config.ProviderConfig = (*KubeConfigProviderConfig)(nil)
 var _ config.ClusterAuthValidator = (*KubeConfigProviderConfig)(nil)
 
 // ValidateClusterAuth applies the cluster auth rules the global
@@ -87,7 +94,14 @@ var _ config.ClusterAuthValidator = (*KubeConfigProviderConfig)(nil)
 // startup and on reload — mirroring the rules in
 // config.Config.ValidateClusterAuthMode.
 func (c *KubeConfigProviderConfig) ValidateClusterAuth(requireOAuth bool, clusterAuthMode string) error {
-	if c == nil || len(c.Targets) == 0 {
+	if c == nil {
+		return nil
+	}
+	configured := false
+	for _, target := range c.Targets {
+		configured = configured || target.KubeConfigTargetTokenExchangeConfig != nil
+	}
+	if !configured {
 		return nil
 	}
 	var errs []error
@@ -117,10 +131,6 @@ func (c *KubeConfigProviderConfig) Validate() error {
 		}
 		return errors.Join(errs...)
 	}
-	if c.TokenExchangeStrategy == "" {
-		errs = append(errs, fmt.Errorf("token_exchange_strategy is required when targets are configured"))
-	}
-
 	names := make([]string, 0, len(c.Targets))
 	for name := range c.Targets {
 		names = append(names, name)
@@ -128,6 +138,9 @@ func (c *KubeConfigProviderConfig) Validate() error {
 	sort.Strings(names)
 
 	for _, name := range names {
+		if c.Targets[name].KubeConfigTargetTokenExchangeConfig != nil && c.TokenExchangeStrategy == "" {
+			errs = append(errs, fmt.Errorf("target %q: token_exchange_strategy is required when token exchange is configured", name))
+		}
 		if err := c.Targets[name].validate(); err != nil {
 			errs = append(errs, fmt.Errorf("target %q: %w", name, err))
 		}
@@ -135,7 +148,25 @@ func (c *KubeConfigProviderConfig) Validate() error {
 	return errors.Join(errs...)
 }
 
+func (c *KubeConfigProviderConfig) GetTargetDomain(target string) string {
+	if t, ok := c.Targets[target]; ok {
+		return t.ClusterDomain
+	}
+
+	return ""
+}
+
 func (t KubeConfigTargetConfig) validate() error {
+	if t.ClusterDomain != "" && len(validation.IsDNS1123Subdomain(t.ClusterDomain)) != 0 {
+		return fmt.Errorf("invalid cluster_domain %q", t.ClusterDomain)
+	}
+	if t.KubeConfigTargetTokenExchangeConfig == nil {
+		return nil
+	}
+	return t.KubeConfigTargetTokenExchangeConfig.validate()
+}
+
+func (t *KubeConfigTargetTokenExchangeConfig) validate() error {
 	var errs []error
 	if t.TokenURL == "" {
 		errs = append(errs, fmt.Errorf("token_url is required"))
@@ -205,7 +236,7 @@ func requireClientAuthFile(name, path string) error {
 	return nil
 }
 
-func kubeconfigProviderConfigParser(_ context.Context, primitive toml.Primitive, md toml.MetaData) (config.ExtendedConfig, error) {
+func kubeconfigProviderConfigParser(_ context.Context, primitive toml.Primitive, md toml.MetaData) (config.ProviderConfig, error) {
 	var cfg KubeConfigProviderConfig
 	if err := md.PrimitiveDecode(primitive, &cfg); err != nil {
 		return nil, err

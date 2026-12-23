@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -15,6 +17,9 @@ type ClusterInspector interface {
 	Unstructured() AggregateUnstructured
 	// BearerToken returns the bearer token of the derived Kubernetes client for each target.
 	BearerToken(ctx context.Context) Results[string]
+	// ResolveBackend authorizes a backend reference using each selected target's
+	// configured DNS domain. The returned target retains the resolved destination.
+	ResolveBackend(ctx context.Context, policy backend.Policy, ref backend.Reference) Results[backend.Target]
 }
 
 type AggregateDiscovery interface {

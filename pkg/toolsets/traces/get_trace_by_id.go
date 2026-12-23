@@ -86,10 +86,11 @@ func getTraceByIDHandler(params api.ToolHandlerParams) (*api.ToolCallResult, err
 		return api.NewToolCallResult("", fmt.Errorf("invalid end time: %v", err)), nil
 	}
 
-	client, err := getTempoClient(params)
+	client, closeClient, err := getTempoClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
 
 	trace, err := client.QueryV2(params.Context, traceid, tempoclient.QueryV2Options{
 		Start: start,
@@ -103,6 +104,7 @@ func getTraceByIDHandler(params api.ToolHandlerParams) (*api.ToolCallResult, err
 	if err := json.Unmarshal([]byte(trace), &output); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to unmarshal trace: %w", err)), nil
 	}
+
 	// Tempo returns an empty object ({"trace":{}}) when a trace ID is not found.
 	if len(output.Trace) == 0 {
 		return api.NewToolCallResult("", fmt.Errorf("trace %s not found", traceid)), nil

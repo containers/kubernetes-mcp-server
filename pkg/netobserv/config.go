@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 )
@@ -85,7 +85,8 @@ var (
 	_ config.RequireTLSValidator = (*Config)(nil)
 )
 
-// ResolvedURL returns the plugin base URL, applying operator-aligned defaults when url is unset.
+// ResolvedURL returns the plugin base URL. Synthesized URLs use HTTPS unless
+// insecure explicitly permits HTTP on a non-OpenShift cluster.
 func (c *Config) ResolvedURL(isOpenShift bool) string {
 	if c == nil {
 		return DefaultPluginURL(isOpenShift)
@@ -105,7 +106,11 @@ func (c *Config) ResolvedURL(isOpenShift bool) string {
 	if port == 0 {
 		port = DefaultPluginPort
 	}
-	return BuildPluginURL(ns, svc, port, isOpenShift)
+	return BuildPluginURL(ns, svc, port, c.serviceUsesTLS(isOpenShift))
+}
+
+func (c *Config) serviceUsesTLS(isOpenShift bool) bool {
+	return isOpenShift || !c.Insecure
 }
 
 func (c *Config) usesSynthesizedURL() bool {
@@ -143,14 +148,12 @@ func (c *Config) validate(isOpenShift bool) error {
 	if c == nil {
 		return errors.New("netobserv config is nil")
 	}
+
 	resolved := c.ResolvedURL(isOpenShift)
-	u, err := url.Parse(resolved)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return errors.New("url must be a valid URL")
+	if err := backend.ValidateConfiguredURL(resolved); err != nil {
+		return fmt.Errorf("url must be a valid URL: %w", err)
 	}
-	if strings.EqualFold(u.Scheme, "https") && !c.Insecure && strings.TrimSpace(c.CertificateAuthority) == "" {
-		return errors.New("certificate_authority is required for https when insecure is false")
-	}
+
 	if caValue := strings.TrimSpace(c.CertificateAuthority); caValue != "" {
 		if _, err := os.Stat(caValue); err != nil {
 			return fmt.Errorf("certificate_authority must be a valid file path: %w", err)
@@ -163,17 +166,19 @@ func (c *Config) ValidateRequireTLS(requireTLS bool) error {
 	if !requireTLS {
 		return nil
 	}
+
 	if c == nil {
 		return errors.New("netobserv config is nil")
 	}
-	// Config is validated without a live cluster; assume non-OpenShift (HTTP synthesized URL).
-	const configLoadOpenShift = false
-	if err := config.ValidateURLRequiresTLS(c.ResolvedURL(configLoadOpenShift), "NetObserv URL"); err != nil {
+
+	if err := config.ValidateURLRequiresTLS(strings.TrimSpace(c.Url), "NetObserv URL"); err != nil {
 		return err
 	}
+
 	if c.Insecure {
 		return errors.New("require_tls is enabled but NetObserv insecure=true disables certificate verification")
 	}
+
 	return nil
 }
 
@@ -190,7 +195,7 @@ func netobservToolsetParser(ctx context.Context, primitive toml.Primitive, md to
 		}
 	}
 
-	// Config is validated without a live cluster; assume non-OpenShift (HTTP synthesized URL).
+	// Config is validated without a live cluster; assume non-OpenShift.
 	const configLoadOpenShift = false
 	if err := cfg.ValidateRequireTLS(config.RequireTLSFromContext(ctx)); err != nil {
 		return nil, err

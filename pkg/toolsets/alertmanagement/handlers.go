@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
+	"github.com/containers/kubernetes-mcp-server/pkg/backend"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/instrumentation"
@@ -17,17 +18,22 @@ func listAlertsHandler(params api.ToolHandlerParams) (*api.ToolCallResult, error
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	if len(in.Matchers) > 0 {
 		return api.NewToolCallResult("", fmt.Errorf("matchers is supported only by list_alert_rules; use labels for list_alerts")), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.listAlerts(params.Context, in.query())
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(ListAlertsOutput{
 		Alerts:   flattenListedAlerts(resp.Data.Alerts),
 		Warnings: resp.Warnings,
@@ -39,14 +45,18 @@ func listAlertRulesHandler(params api.ToolHandlerParams) (*api.ToolCallResult, e
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.listRules(params.Context, in.query())
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(ListAlertRulesOutput{
 		Rules:    flattenListedRules(resp.Data.Groups),
 		Warnings: resp.Warnings,
@@ -58,14 +68,18 @@ func createAlertRuleHandler(params api.ToolHandlerParams) (*api.ToolCallResult, 
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.createRule(params.Context, buildCreateRequest(in))
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(CreateAlertRuleOutput(resp), nil), nil
 }
 
@@ -74,14 +88,18 @@ func updateAlertRuleHandler(params api.ToolHandlerParams) (*api.ToolCallResult, 
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.updateRules(params.Context, buildUpdateRequest(in))
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(UpdateAlertRuleOutput{Rules: mutationResults(resp.Rules)}, nil), nil
 }
 
@@ -90,14 +108,18 @@ func deleteAlertRulesHandler(params api.ToolHandlerParams) (*api.ToolCallResult,
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.deleteRules(params.Context, ids)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	return api.NewToolCallResultStructured(DeleteAlertRulesOutput{Rules: mutationResults(resp.Rules)}, nil), nil
 }
 
@@ -107,33 +129,46 @@ func previewAlertRuleHandler(params api.ToolHandlerParams) (*api.ToolCallResult,
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
-	client, err := getManagementClient(params)
+
+	client, closeClient, err := getManagementClient(params)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+	defer closeClient()
+
 	resp, err := client.previewRule(params.Context, body)
 	if err != nil {
 		return api.NewToolCallResult("", err), nil
 	}
+
 	out, err := previewOutput(resp)
 	return api.NewToolCallResultStructured(out, err), nil
 }
 
-func getManagementClient(params api.ToolHandlerParams) (*managementClient, error) {
+func getManagementClient(params api.ToolHandlerParams) (*managementClient, func(), error) {
 	cfg := GetConfig(params)
 	if cfg == nil || strings.TrimSpace(cfg.ManagementAPIURL) == "" {
-		return nil, fmt.Errorf("alert management API URL is not configured; set --alert-mgmt-api-url or ALERT_MGMT_API_URL")
+		return nil, nil, fmt.Errorf("alert management API URL is not configured; set --alert-mgmt-api-url or ALERT_MGMT_API_URL")
 	}
 
 	baseURL := strings.TrimSpace(cfg.ManagementAPIURL)
-	useTLS := strings.HasPrefix(baseURL, "https://")
-	rt, err := auth.BuildRoundTripper(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), useTLS, false)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create round tripper: %w", err)
+	if err := cfg.ValidateRequireTLS(params.Config.RequireTLS.Get()); err != nil {
+		return nil, nil, err
 	}
-	rt = instrumentation.RoundTripper(rt, cfg.ClientMetrics, clientMetricName)
 
-	return newManagementClient(auth.NewHTTPClient(rt, requestTimeout), baseURL), nil
+	target, err := (backend.Policy{URL: baseURL}).Resolve(params.Context, &backend.URLRef{URL: baseURL})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	httpClient, err := auth.NewClient(params.Context, params.Config, params.RESTConfig(), cfg.GetAuthMode(), target, requestTimeout)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	instrumented := *httpClient
+	instrumented.Transport = instrumentation.RoundTripper(httpClient.Transport, cfg.ClientMetrics, clientMetricName)
+	return newManagementClient(&instrumented, target.URL()), httpClient.CloseIdleConnections, nil
 }
 
 func buildCreateRequest(in *createInput) createAPIRequest {
