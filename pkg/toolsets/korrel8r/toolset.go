@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -20,6 +21,8 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/klogutil"
 	"github.com/containers/kubernetes-mcp-server/pkg/kubernetes"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/auth"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/korrel8r/discovery"
+	"github.com/containers/kubernetes-mcp-server/pkg/obs/openshift"
 	"github.com/containers/kubernetes-mcp-server/pkg/toolsets"
 	"github.com/google/jsonschema-go/jsonschema"
 	k8rauth "github.com/korrel8r/korrel8r/pkg/api/auth"
@@ -44,10 +47,56 @@ const defaultTimeout = 2 * time.Minute
 
 // Config selects the Korrel8r REST server, authentication source and request timeout.
 type Config struct {
-	URL      string        `toml:"url"`
+	// URL of the Korrel8r REST server. If empty, Korrel8r Services are discovered in the cluster.
+	URL      string        `toml:"url,omitempty"`
 	AuthMode auth.AuthMode `toml:"auth_mode,omitempty"`
 	// Timeout bounds a single REST call, e.g. "5m". Defaults to defaultTimeout.
 	Timeout time.Duration `toml:"timeout,omitempty"`
+	// UseRoute resolves discovered Services through OpenShift Routes, so the
+	// server can run outside the cluster. Installs an OpenShift Resolver when
+	// Resolver is nil.
+	UseRoute bool `toml:"use_route,omitempty"`
+	// Resolver resolves discovered Services to external URLs. nil means
+	// in-cluster service DNS. Not exposed in TOML; set programmatically or via UseRoute.
+	Resolver discovery.EndpointResolver `toml:"-"`
+}
+
+// applyUseRouteResolver installs the OpenShift resolver when UseRoute is set
+// and no Resolver is provided. Call only during config setup, not from handlers.
+func (c *Config) applyUseRouteResolver() {
+	if c == nil || !c.UseRoute || c.Resolver != nil {
+		return
+	}
+	c.Resolver = &openshift.RouteClient{}
+}
+
+// RouteClient resolves a Service to the Route with the same name.
+var _ discovery.EndpointResolver = (*openshift.RouteClient)(nil)
+
+// configHint names the option that fixes the endpoint.
+var configHint = fmt.Sprintf("set [toolset_configs.%q].url", ToolsetName)
+
+// toolsetConfig returns the Korrel8r configuration in c. A missing
+// configuration means discovery with default settings.
+func toolsetConfig(c *config.Config) (*Config, error) {
+	if c == nil {
+		return nil, errors.New("no server config available")
+	}
+	ext, ok := c.GetToolsetConfig(ToolsetName)
+	if !ok {
+		return &Config{}, nil
+	}
+	cfg, ok := ext.(*Config)
+	if !ok {
+		return nil, fmt.Errorf("invalid korrel8r configuration type %T", ext)
+	}
+	return cfg, nil
+}
+
+// urlConfigured reports whether c sets a Korrel8r url.
+func urlConfigured(c *config.Config) bool {
+	cfg, err := toolsetConfig(c)
+	return err == nil && cfg.URL != ""
 }
 
 func (c *Config) getAuthMode() auth.AuthMode {
@@ -64,16 +113,16 @@ func (c *Config) getTimeout() time.Duration {
 	return c.Timeout
 }
 
-// parseURL returns the validated backend URL.
-func (c *Config) parseURL() (*url.URL, error) {
-	u, err := url.Parse(c.URL)
+// parseURL validates a backend URL.
+func parseURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return nil, fmt.Errorf("invalid korrel8r url %q: an http(s) URL is required", c.URL)
+		return nil, fmt.Errorf("invalid korrel8r url %q: an http(s) URL is required", raw)
 	}
 	// The upstream client concatenates baseURL and its API paths as strings.
 	// Queries, fragments and userinfo would be misplaced or leak credentials.
-	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(c.URL, "#") {
-		return nil, fmt.Errorf("invalid korrel8r url %q: userinfo, query and fragment are not supported", c.URL)
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(raw, "#") {
+		return nil, fmt.Errorf("invalid korrel8r url %q: userinfo, query and fragment are not supported", raw)
 	}
 	return u, nil
 }
@@ -87,7 +136,12 @@ func (c *Config) Validate() error {
 	if c.Timeout < 0 {
 		return fmt.Errorf("invalid korrel8r timeout %v: must not be negative", c.Timeout)
 	}
-	_, err := c.parseURL()
+	// Install the resolver before concurrent handlers run.
+	c.applyUseRouteResolver()
+	if c.URL == "" {
+		return nil // Discovered at call time.
+	}
+	_, err := parseURL(c.URL)
 	return err
 }
 
@@ -97,6 +151,7 @@ func init() {
 		if err := md.PrimitiveDecode(p, &cfg); err != nil {
 			return nil, err
 		}
+		cfg.applyUseRouteResolver()
 		return &cfg, nil
 	})
 	toolsets.Register(&Toolset{})
@@ -104,8 +159,8 @@ func init() {
 
 // Toolset adapts the upstream Korrel8r tools. The zero value is ready to use.
 type Toolset struct {
-	mu      sync.Mutex
-	backend *backend // Most recently used backend, shared by all callers.
+	mu       sync.Mutex
+	backends map[backendKey]*backend // Shared by all callers, at most maxBackends.
 }
 
 var (
@@ -134,9 +189,20 @@ var consoleTools = map[string]bool{
 // web console". Route is the signal the core toolset already uses.
 var openShiftRouteGVK = k8sschema.GroupVersionKind{Group: "route.openshift.io", Version: "v1", Kind: "Route"}
 
-// GetTools mechanically converts the upstream tool definitions.
-// Upstream remains the sole owner of schemas, descriptions and handlers.
-func (ts *Toolset) GetTools(_ context.Context, tc api.ToolsetContext) []api.ServerTool {
+// GetTools mechanically converts the upstream tool definitions. Upstream
+// remains the owner of schemas, descriptions and handlers. Without a configured
+// url, the instance parameters and korrel8r_list_instances are added; with one,
+// the endpoint is fixed, there is no instance to choose, and the tools make no
+// Kubernetes API calls at all.
+func (ts *Toolset) GetTools(ctx context.Context, tc api.ToolsetContext) []api.ServerTool {
+	fixedURL := urlConfigured(tc.Config)
+	// With a fixed url no Kubernetes API call is made: the caller's token comes
+	// from the request, the TLS trust and the kubeconfig token from the REST
+	// config, neither of which needs Kubernetes permissions.
+	rbac := api.RBACNone()
+	if !fixedURL {
+		rbac = rbacKorrel8rDiscovery()
+	}
 	// Discovery runs only if the console tools survive the other filters, and
 	// AnyTargetHasGVK fails open, so a discovery failure keeps them visible.
 	inspector := tc.Inspector
@@ -148,7 +214,14 @@ func (ts *Toolset) GetTools(_ context.Context, tc api.ToolsetContext) []api.Serv
 	}
 	tools := make([]api.ServerTool, 0, len(k8rmcp.ToolNames))
 	for _, name := range k8rmcp.ToolNames {
-		t := bind(nil, name).Tool
+		binding, ok := k8rmcp.BindTool(nil, name)
+		if !ok {
+			// The server must keep listing tools after an upstream change; skip
+			// the unknown one and say so in the logs.
+			klogutil.FromContext(ctx).Error(nil, "Unknown korrel8r tool, skipping", "tool", name)
+			continue
+		}
+		t := binding.Tool
 		tool := api.ServerTool{
 			Tool: api.Tool{
 				Name:         toolPrefix + name,
@@ -157,26 +230,22 @@ func (ts *Toolset) GetTools(_ context.Context, tc api.ToolsetContext) []api.Serv
 				InputSchema:  schema(t.InputSchema),
 				OutputSchema: schema(t.OutputSchema),
 			},
-			RBAC:         api.RBACNone(),
+			RBAC:         rbac,
 			ClusterAware: new(false),
 			Handler:      ts.handler(name),
+		}
+		if !fixedURL {
+			addInstanceParams(tool.Tool.InputSchema)
 		}
 		if consoleTools[name] {
 			tool.TargetCompatibilityFilters = []api.TargetCompatibilityFilter{consoleCompatible}
 		}
 		tools = append(tools, tool)
 	}
-	return tools
-}
-
-// bind returns the upstream binding for name. Each call allocates a fresh tool
-// definition, schemas and a handler bound to client.
-func bind(client *k8rmcp.Client, name string) k8rmcp.Binding {
-	binding, ok := k8rmcp.BindTool(client, name)
-	if !ok {
-		panic("unknown korrel8r tool " + name) // Names come from upstream.ToolNames.
+	if fixedURL {
+		return tools
 	}
-	return binding
+	return append(tools, listInstancesTool())
 }
 
 // Only quoted tool references are rewritten; ordinary prose is left alone.
@@ -226,15 +295,23 @@ func (ts *Toolset) handler(name string) api.ToolHandlerFunc {
 			klogutil.FromContext(ctx).V(1).Info("Korrel8r client unavailable", "tool", name, "error", err.Error())
 			return api.NewToolCallResult("", err), nil
 		}
-		binding := bind(b.client, name)
+		binding, ok := k8rmcp.BindTool(b.client, name)
+		if !ok {
+			// The tool list was produced against a different upstream version.
+			return nil, fmt.Errorf("unknown korrel8r tool %q", name)
+		}
 		ctx = k8rauth.WithToken(ctx, token)
-		args, err := json.Marshal(params.GetArguments())
+		// Upstream rejects unknown arguments; the instance arguments are used only by resolveURL.
+		args := maps.Clone(params.GetArguments())
+		delete(args, namespaceParam)
+		delete(args, nameParam)
+		argsJSON, err := json.Marshal(args)
 		if err != nil {
 			return nil, fmt.Errorf("marshal korrel8r arguments: %w", err)
 		}
 		// Upstream reports tool failures in the result, not as an error.
 		result, err := binding.Handler(ctx,
-			&mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name, Arguments: args}})
+			&mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name, Arguments: argsJSON}})
 		if err != nil {
 			return nil, err
 		}
@@ -272,9 +349,13 @@ func rewriteResult(result *mcp.CallToolResult) {
 // Each request supplies its own bearer token through its context.
 type backend struct {
 	key       backendKey
-	transport http.RoundTripper
+	transport http.RoundTripper // Unwrapped, for closeIdleConnections.
 	client    *k8rmcp.Client
+	lastUsed  time.Time // Guarded by Toolset.mu.
 }
+
+// maxBackends bounds the backends kept, one per distinct endpoint in use.
+const maxBackends = 8
 
 // backendKey holds every input that is fixed when a backend is built.
 // Options read live on each request (require_tls, max_backend_response_bytes)
@@ -289,28 +370,25 @@ type backendKey struct {
 	caFile        string
 }
 
-// getBackend returns the backend for the current configuration and the
-// caller's bearer token. Only the most recently used backend is kept: the
-// configuration rarely changes, and a replaced backend's idle connections are closed.
+// getBackend returns the backend for the resolved endpoint and the caller's
+// bearer token. Backends are kept per endpoint and configuration, up to
+// maxBackends; an evicted backend's idle connections are closed.
 func (ts *Toolset) getBackend(params api.ToolHandlerParams) (*backend, string, error) {
-	c, ok := params.GetToolsetConfig(ToolsetName)
-	if !ok {
-		return nil, "", fmt.Errorf("korrel8r endpoint not configured: set [toolset_configs.%q].url", ToolsetName)
-	}
-	cfg, ok := c.(*Config)
-	if !ok {
-		return nil, "", fmt.Errorf("invalid korrel8r configuration type %T", c)
-	}
-	u, err := cfg.parseURL()
+	cfg, err := toolsetConfig(params.Config)
 	if err != nil {
 		return nil, "", err
-	}
-	if params.Config == nil {
-		return nil, "", fmt.Errorf("no server config available")
 	}
 	restConfig := params.RESTConfig()
 	if restConfig == nil {
 		return nil, "", fmt.Errorf("no REST config available")
+	}
+	rawURL, err := resolveURL(params, cfg)
+	if err != nil {
+		return nil, "", err
+	}
+	u, err := parseURL(rawURL)
+	if err != nil {
+		return nil, "", err
 	}
 	token, err := auth.ReadToken(params.Context, restConfig, cfg.getAuthMode())
 	if err != nil {
@@ -334,18 +412,38 @@ func (ts *Toolset) getBackend(params api.ToolHandlerParams) (*backend, string, e
 	}
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-	if ts.backend != nil && ts.backend.key == key {
-		return ts.backend, token, nil
+	now := time.Now()
+	if b := ts.backends[key]; b != nil {
+		b.lastUsed = now
+		return b, token, nil
 	}
 	b, err := newBackend(params.Context, key, restConfig, u, useTLS)
 	if err != nil {
 		return nil, "", err
 	}
-	if ts.backend != nil {
-		closeIdleConnections(ts.backend.transport)
+	if ts.backends == nil {
+		ts.backends = map[backendKey]*backend{}
 	}
-	ts.backend = b
+	if len(ts.backends) >= maxBackends {
+		ts.evictLeastRecentlyUsed()
+	}
+	b.lastUsed = now
+	ts.backends[key] = b
 	return b, token, nil
+}
+
+// evictLeastRecentlyUsed removes the least recently used backend. Caller holds mu.
+func (ts *Toolset) evictLeastRecentlyUsed() {
+	var oldest *backend
+	for _, b := range ts.backends {
+		if oldest == nil || b.lastUsed.Before(oldest.lastUsed) {
+			oldest = b
+		}
+	}
+	if oldest != nil {
+		delete(ts.backends, oldest.key)
+		closeIdleConnections(oldest.transport)
+	}
 }
 
 func newBackend(ctx context.Context, key backendKey, restConfig *rest.Config, endpoint *url.URL, useTLS bool) (*backend, error) {
