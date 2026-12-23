@@ -7,11 +7,19 @@ import (
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/google/jsonschema-go/jsonschema"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 // emptySchema is an empty JSON Schema (equivalent to JSON Schema `true`) that allows any additional properties.
 var emptySchema = &jsonschema.Schema{}
+
+const (
+	pipelineKind    = "Pipeline"
+	pipelineRunKind = "PipelineRun"
+	taskKind        = "Task"
+	taskRunKind     = "TaskRun"
+)
 
 // GroupVersionResource definitions for Tekton resources
 var (
@@ -55,6 +63,27 @@ var (
 func hasPipelineRun(inspector api.ClusterInspector) api.TargetCompatibilityFilter {
 	return func(ctx context.Context) bool {
 		return inspector == nil || api.AnyTargetHasGVK(ctx, inspector, pipelineRunGVK)
+	}
+}
+
+func hasTektonKinds(inspector api.ClusterInspector, kinds ...string) api.TargetCompatibilityFilter {
+	return func(ctx context.Context) bool {
+		if inspector == nil {
+			return true
+		}
+		hasKinds, err := inspector.Discovery().ServerResourcesForGroupVersion(ctx, tektonv1.SchemeGroupVersion.String()).Any(func(list *metav1.APIResourceList) bool {
+			available := make(map[string]struct{}, len(list.APIResources))
+			for _, resource := range list.APIResources {
+				available[resource.Kind] = struct{}{}
+			}
+			for _, kind := range kinds {
+				if _, ok := available[kind]; !ok {
+					return false
+				}
+			}
+			return true
+		})
+		return hasKinds || (err != nil && !api.IsNotFound(err))
 	}
 }
 

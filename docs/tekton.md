@@ -8,6 +8,8 @@ Enable it with:
 toolsets = ["core", "config", "tekton"]
 ```
 
+When `experimental_enable_target_compatibility_tool_filters` is enabled, startup filtering advertises each Tekton tool only when one target serves every `tekton.dev/v1` kind that tool requires, or when discovery cannot determine availability. Resource changes within an API group or on secondary targets are not watched; restart the server to refresh availability after those changes. This compatibility filter applies to tools, not to the `pipeline-troubleshoot` prompt.
+
 ## PipelineRun operations
 
 - `tekton_pipeline_start` starts a Pipeline by creating a PipelineRun.
@@ -35,7 +37,7 @@ Get the usual cluster `TektonConfig` with `resources_get`:
 {"apiVersion":"operator.tekton.dev/v1alpha1","kind":"TektonConfig","name":"config"}
 ```
 
-These tools are read-only except the start and lifecycle operations. When compatibility filtering is enabled, `tekton_pipelinerun_diagnose` is exposed only when at least one target has the `tekton.dev/v1` `PipelineRun` resource; the rest of the Tekton toolset remains available.
+These tools are read-only except the start and lifecycle operations.
 
 ## PipelineRun diagnosis
 
