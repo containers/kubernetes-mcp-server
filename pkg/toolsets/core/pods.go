@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -275,7 +277,7 @@ func initPods(inspector api.ClusterInspector) []api.ServerTool {
 					},
 					"tail": {
 						Type:        "integer",
-						Description: "Number of lines to retrieve from the end of the logs (Optional, default: 100)",
+						Description: "Number of lines from the end of the logs when from and to are omitted (default: 100)",
 						Default:     api.ToRawMessage(kubernetes.DefaultTailLines),
 						Minimum:     ptr.To(float64(0)),
 					},
@@ -283,8 +285,20 @@ func initPods(inspector api.ClusterInspector) []api.ServerTool {
 						Type:        "boolean",
 						Description: "Return previous terminated container logs (Optional)",
 					},
+					"from": {
+						Type:        "string",
+						Description: "Inclusive RFC3339 start of a retained log window. Requires to, namespace, and container. Reads up to 64 KiB plus one truncation-check byte from the start rounded down to a second.",
+					},
+					"to": {
+						Type:        "string",
+						Description: "Exclusive RFC3339 end of the returned log window, at most one hour after from.",
+					},
 				},
 				Required: []string{"name"},
+				DependentRequired: map[string][]string{
+					"from": {"to", "namespace", "container"},
+					"to":   {"from", "namespace", "container"},
+				},
 			},
 			Annotations: api.ToolAnnotations{
 				Title:           "Pods: Log",
@@ -515,6 +529,8 @@ func podsExec(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	return api.NewToolCallResult(ret, nil), nil
 }
 
+var logWindowTime = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$`)
+
 func podsLog(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	p := api.WrapParams(params)
 	ns := p.OptionalString("namespace", "")
@@ -522,10 +538,26 @@ func podsLog(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	container := p.OptionalString("container", "")
 	previousBool := p.OptionalBool("previous", false)
 	tailInt := p.OptionalInt64("tail", 0)
+	from := p.OptionalString("from", "")
+	to := p.OptionalString("to", "")
 	if err := p.Err(); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to get pod log: %w", err)), nil
 	}
-	ret, err := kubernetes.NewCore(params).PodsLog(params.Context, ns, name, container, previousBool, tailInt)
+	cluster := kubernetes.NewCore(params)
+	var ret string
+	var err error
+	_, hasFrom := params.GetArguments()["from"]
+	_, hasTo := params.GetArguments()["to"]
+	if hasFrom || hasTo {
+		start, startErr := time.Parse(time.RFC3339Nano, from)
+		end, endErr := time.Parse(time.RFC3339Nano, to)
+		if startErr != nil || endErr != nil || !logWindowTime.MatchString(from) || !logWindowTime.MatchString(to) {
+			return api.NewToolCallResult("", errors.New("failed to get pod log: both from and to must be RFC3339 timestamps")), nil
+		}
+		ret, err = cluster.PodsLogWindow(params.Context, ns, name, container, previousBool, start, end)
+	} else {
+		ret, err = cluster.PodsLog(params.Context, ns, name, container, previousBool, tailInt)
+	}
 	if err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to get pod %s log in namespace %s: %w", name, ns, err)), nil
 	} else if ret == "" {

@@ -758,9 +758,25 @@
     },
     "description": "Get the logs of a Kubernetes Pod in the current or provided namespace with the provided name",
     "inputSchema": {
+      "dependentRequired": {
+        "from": [
+          "to",
+          "namespace",
+          "container"
+        ],
+        "to": [
+          "from",
+          "namespace",
+          "container"
+        ]
+      },
       "properties": {
         "container": {
           "description": "Name of the Pod container to get the logs from (Optional)",
+          "type": "string"
+        },
+        "from": {
+          "description": "Inclusive RFC3339 start of a retained log window. Requires to, namespace, and container. Reads up to 64 KiB plus one truncation-check byte from the start rounded down to a second.",
           "type": "string"
         },
         "name": {
@@ -777,9 +793,13 @@
         },
         "tail": {
           "default": 100,
-          "description": "Number of lines to retrieve from the end of the logs (Optional, default: 100)",
+          "description": "Number of lines from the end of the logs when from and to are omitted (default: 100)",
           "minimum": 0,
           "type": "integer"
+        },
+        "to": {
+          "description": "Exclusive RFC3339 end of the returned log window, at most one hour after from.",
+          "type": "string"
         }
       },
       "required": [
