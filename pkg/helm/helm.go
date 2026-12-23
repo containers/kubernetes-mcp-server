@@ -209,7 +209,7 @@ func simplify(release ...*release.Release) []map[string]interface{} {
 		if r.Info != nil {
 			ret[i]["status"] = r.Info.Status.String()
 			if !r.Info.LastDeployed.IsZero() {
-				ret[i]["lastDeployed"] = r.Info.LastDeployed.Format(time.RFC1123Z)
+				ret[i]["lastDeployed"] = r.Info.LastDeployed.UTC().Format(time.RFC3339)
 			}
 		}
 	}

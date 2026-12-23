@@ -41,7 +41,21 @@ func (s *HelmSuite) TestSimplify() {
 		s.Equal("7.0.0", result[0]["chartVersion"])
 		s.Equal("10.4.0", result[0]["appVersion"])
 		s.Equal("deployed", result[0]["status"])
-		s.Equal(deployed.Format(time.RFC1123Z), result[0]["lastDeployed"])
+		s.Equal("2025-06-15T10:30:00Z", result[0]["lastDeployed"])
+	})
+	s.Run("release deployed with a time zone offset reports lastDeployed as RFC 3339 in UTC", func() {
+		mst := time.FixedZone("MST", -7*60*60)
+		result := simplify(&release.Release{
+			Name:      "offset",
+			Namespace: "default",
+			Version:   1,
+			Info: &release.Info{
+				Status:       release.StatusDeployed,
+				LastDeployed: helmtime.Time{Time: time.Date(2025, 6, 15, 3, 30, 0, 0, mst)},
+			},
+		})
+		s.Require().Len(result, 1)
+		s.Equal("2025-06-15T10:30:00Z", result[0]["lastDeployed"])
 	})
 	s.Run("release with nil chart", func() {
 		result := simplify(&release.Release{
