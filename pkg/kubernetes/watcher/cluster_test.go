@@ -214,6 +214,34 @@ func (s *ClusterStateTestSuite) TestWatch() {
 		s.GreaterOrEqual(callCount.Load(), int32(1), "onChange should be called at least once")
 	})
 
+	s.Run("reloads again when the cluster changes during a reload", func() {
+		s.mockServer.ResetHandlers()
+		handler := test.NewDiscoveryClientHandler()
+		s.mockServer.Handle(handler)
+		discoveryClient := memory.NewMemCacheClient(discovery.NewDiscoveryClientForConfigOrDie(s.mockServer.Config()))
+
+		watcher := NewClusterState(s.T().Context(), discoveryClient, 50*time.Millisecond, 20*time.Millisecond)
+
+		var callCount atomic.Int32
+		onChange := func() error {
+			if callCount.Add(1) == 1 {
+				// A second change arrives, and a poll that overlaps this reload invalidates the cache
+				handler.AddAPIResourceList(metav1.APIResourceList{GroupVersion: "second.example.com/v1"})
+				discoveryClient.Invalidate()
+			}
+			return nil
+		}
+
+		watcher.Watch(s.T().Context(), onChange)
+		s.T().Cleanup(watcher.Close)
+
+		handler.AddAPIResourceList(metav1.APIResourceList{GroupVersion: "first.example.com/v1"})
+
+		s.Eventually(func() bool {
+			return callCount.Load() >= 2
+		}, watcherPollTimeout, eventuallyTick, "the change made during the reload was not applied")
+	})
+
 	s.Run("detects OpenShift cluster", func() {
 		s.mockServer.ResetHandlers()
 		s.mockServer.Handle(test.NewInOpenShiftHandler())
