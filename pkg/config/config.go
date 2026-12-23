@@ -435,9 +435,9 @@ func newConfig() *Config {
 	return &Config{
 		LogLevel:    opt("log_level", 0).reload().desc("Log verbosity (0-9)"),
 		LogFile:     opt("log_file", "").reload().desc("Server log file path"),
-		Port:        opt("port", "").desc("HTTP listen port (empty is stdio)"),
+		Port:        opt("port", "").validate(validatePortNumber("port")).desc("HTTP listen port (empty is stdio)"),
 		BindAddress: opt("bind_address", "0.0.0.0").desc("Address to bind the HTTP server"),
-		MetricsPort: opt("metrics_port", "").validate(validateMetricsPortNumber).desc("Separate metrics server port"),
+		MetricsPort: opt("metrics_port", "").validate(validatePortNumber("metrics_port")).desc("Separate metrics server port"),
 		MetricsBindAddress: opt("metrics_bind_address", "").
 			desc("Address to bind the separate metrics server (empty uses bind_address)"),
 		ListOutput: opt("list_output", "table").reload().validate(validateListOutput).desc("Output format for resource list operations"),
