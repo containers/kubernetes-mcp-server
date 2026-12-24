@@ -14,7 +14,7 @@ require (
 	github.com/google/gnostic-models v0.7.3
 	github.com/google/jsonschema-go v0.4.4
 	github.com/google/uuid v1.6.0
-	github.com/korrel8r/korrel8r/pkg/api v0.13.8
+	github.com/korrel8r/korrel8r/pkg/api v0.13.9
 	github.com/korrel8r/korrel8r/pkg/mcp v0.13.8
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/openshift/redhat-opentelemetry-collector/configschemas v0.0.0-20261118081330-9016c46647db
@@ -98,7 +98,7 @@ require (
 	github.com/exponent-io/jsonpath v0.0.0-20210407135951-1de76d718b3f // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
-	github.com/getkin/kin-openapi v0.153.0 // indirect
+	github.com/getkin/kin-openapi v0.154.0 // indirect
 	github.com/go-errors/errors v1.5.1 // indirect
 	github.com/go-gorp/gorp/v3 v3.1.0 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
