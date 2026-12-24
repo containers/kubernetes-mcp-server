@@ -14,8 +14,8 @@ require (
 	github.com/google/gnostic-models v0.7.3
 	github.com/google/jsonschema-go v0.4.4
 	github.com/google/uuid v1.6.0
-	github.com/korrel8r/korrel8r/pkg/api v0.13.8
-	github.com/korrel8r/korrel8r/pkg/mcp v0.13.8
+	github.com/korrel8r/korrel8r/pkg/api v0.13.9
+	github.com/korrel8r/korrel8r/pkg/mcp v0.13.9
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/openshift/redhat-opentelemetry-collector/configschemas v0.0.0-20261118081330-9016c46647db
 	github.com/pavolloffay/opentelemetry-mcp-server/modules/schemagen v0.0.0-20260710124846-8bb49fd6ccc7
@@ -98,7 +98,7 @@ require (
 	github.com/exponent-io/jsonpath v0.0.0-20210407135951-1de76d718b3f // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
-	github.com/getkin/kin-openapi v0.153.0 // indirect
+	github.com/getkin/kin-openapi v0.154.0 // indirect
 	github.com/go-errors/errors v1.5.1 // indirect
 	github.com/go-gorp/gorp/v3 v3.1.0 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -126,7 +126,7 @@ require (
 	github.com/go-openapi/validate v1.0.6 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/gobwas/glob v0.2.3 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
