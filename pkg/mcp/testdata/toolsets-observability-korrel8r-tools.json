@@ -51,7 +51,7 @@
                   ]
                 },
                 "queryLimit": {
-                  "description": "Limit total number of queries per class during traversal. Default: 10.",
+                  "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                   "type": [
                     "null",
                     "integer"
@@ -367,7 +367,7 @@
                   ]
                 },
                 "queryLimit": {
-                  "description": "Limit total number of queries per class during traversal. Default: 10.",
+                  "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                   "type": [
                     "null",
                     "integer"
@@ -703,7 +703,7 @@
                           ]
                         },
                         "queryLimit": {
-                          "description": "Limit total number of queries per class during traversal. Default: 10.",
+                          "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                           "type": [
                             "null",
                             "integer"
@@ -802,7 +802,7 @@
                           ]
                         },
                         "queryLimit": {
-                          "description": "Limit total number of queries per class during traversal. Default: 10.",
+                          "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                           "type": [
                             "null",
                             "integer"
@@ -914,7 +914,7 @@
               ]
             },
             "queryLimit": {
-              "description": "Limit total number of queries per class during traversal. Default: 10.",
+              "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
               "type": [
                 "null",
                 "integer"
@@ -1190,7 +1190,7 @@
                           ]
                         },
                         "queryLimit": {
-                          "description": "Limit total number of queries per class during traversal. Default: 10.",
+                          "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                           "type": [
                             "null",
                             "integer"
@@ -1289,7 +1289,7 @@
                           ]
                         },
                         "queryLimit": {
-                          "description": "Limit total number of queries per class during traversal. Default: 10.",
+                          "description": "Limit total number of queries per class during traversal. Omit or set to zero for no limit.",
                           "type": [
                             "null",
                             "integer"
