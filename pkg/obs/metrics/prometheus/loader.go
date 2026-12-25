@@ -187,7 +187,7 @@ func (p *RealLoader) ExecuteRangeQuery(ctx context.Context, query string, queryS
 	}
 
 	if len(warnings) > 0 {
-		response["warnings"] = warnings
+		response["warnings"] = []string(warnings) // callers assert []string, not v1.Warnings
 	}
 
 	return response, nil
@@ -215,7 +215,7 @@ func (p *RealLoader) ExecuteInstantQuery(ctx context.Context, query string, ts t
 	}
 
 	if len(warnings) > 0 {
-		response["warnings"] = warnings
+		response["warnings"] = []string(warnings) // callers assert []string, not v1.Warnings
 	}
 
 	return response, nil
