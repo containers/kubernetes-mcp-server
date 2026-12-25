@@ -13,7 +13,7 @@ func TestCalculateSeriesSummary(t *testing.T) {
 	tests := []struct {
 		name               string
 		seriesValues       []float64
-		expectedMin        float64
+		expectedMin        float64 // NaN in this and the other expected floats means the field must be nil
 		expectedMax        float64
 		expectedAvg        float64
 		expectedCount      int
@@ -23,7 +23,6 @@ func TestCalculateSeriesSummary(t *testing.T) {
 		expectedFirstValue float64
 		expectedLastValue  float64
 		expectedDelta      float64
-		expectFiniteStats  bool // Whether we expect valid min/max/avg
 	}{
 		{
 			name:               "all finite values",
@@ -38,7 +37,6 @@ func TestCalculateSeriesSummary(t *testing.T) {
 			expectedFirstValue: 10,
 			expectedLastValue:  50,
 			expectedDelta:      40,
-			expectFiniteStats:  true,
 		},
 		{
 			name:               "mixed finite and NaN",
@@ -53,7 +51,6 @@ func TestCalculateSeriesSummary(t *testing.T) {
 			expectedFirstValue: 10,
 			expectedLastValue:  40,
 			expectedDelta:      30,
-			expectFiniteStats:  true,
 		},
 		{
 			name:               "negative values",
@@ -68,7 +65,6 @@ func TestCalculateSeriesSummary(t *testing.T) {
 			expectedFirstValue: -50,
 			expectedLastValue:  10,
 			expectedDelta:      60,
-			expectFiniteStats:  true,
 		},
 		{
 			name:               "single value",
@@ -83,7 +79,6 @@ func TestCalculateSeriesSummary(t *testing.T) {
 			expectedFirstValue: 42.5,
 			expectedLastValue:  42.5,
 			expectedDelta:      0,
-			expectFiniteStats:  true,
 		},
 		{
 			name:               "multiple NaN and Inf",
@@ -98,7 +93,65 @@ func TestCalculateSeriesSummary(t *testing.T) {
 			expectedFirstValue: 5,
 			expectedLastValue:  20,
 			expectedDelta:      15,
-			expectFiniteStats:  true,
+		},
+		{
+			name:               "first value NaN",
+			seriesValues:       []float64{math.NaN(), 10, 20},
+			expectedMin:        10,
+			expectedMax:        20,
+			expectedAvg:        15,
+			expectedCount:      3,
+			expectedHasNaN:     true,
+			expectedNonFinite:  1,
+			expectedFirstValue: math.NaN(),
+			expectedLastValue:  20,
+			expectedDelta:      math.NaN(),
+		},
+		{
+			name:               "last value Inf",
+			seriesValues:       []float64{10, 20, math.Inf(1)},
+			expectedMin:        10,
+			expectedMax:        20,
+			expectedAvg:        15,
+			expectedCount:      3,
+			expectedHasInf:     true,
+			expectedNonFinite:  1,
+			expectedFirstValue: 10,
+			expectedLastValue:  math.NaN(),
+			expectedDelta:      math.NaN(),
+		},
+		{
+			name:               "all values NaN",
+			seriesValues:       []float64{math.NaN(), math.NaN()},
+			expectedMin:        math.NaN(),
+			expectedMax:        math.NaN(),
+			expectedAvg:        math.NaN(),
+			expectedCount:      2,
+			expectedHasNaN:     true,
+			expectedNonFinite:  2,
+			expectedFirstValue: math.NaN(),
+			expectedLastValue:  math.NaN(),
+			expectedDelta:      math.NaN(),
+		},
+		{
+			name:               "no samples",
+			expectedMin:        math.NaN(),
+			expectedMax:        math.NaN(),
+			expectedAvg:        math.NaN(),
+			expectedFirstValue: math.NaN(),
+			expectedLastValue:  math.NaN(),
+			expectedDelta:      math.NaN(),
+		},
+		{
+			name:               "finite values whose sum and delta overflow",
+			seriesValues:       []float64{-math.MaxFloat64, -math.MaxFloat64, math.MaxFloat64},
+			expectedMin:        -math.MaxFloat64,
+			expectedMax:        math.MaxFloat64,
+			expectedAvg:        math.NaN(),
+			expectedCount:      3,
+			expectedFirstValue: -math.MaxFloat64,
+			expectedLastValue:  math.MaxFloat64,
+			expectedDelta:      math.NaN(),
 		},
 	}
 
@@ -137,37 +190,28 @@ func TestCalculateSeriesSummary(t *testing.T) {
 				t.Errorf("nonFiniteCount = %v, want %v", summary.NonFiniteCount, tt.expectedNonFinite)
 			}
 
-			// Verify statistics (only if we expect finite stats)
-			if tt.expectFiniteStats {
-				if math.Abs(summary.Min-tt.expectedMin) > 0.0001 {
-					t.Errorf("min = %v, want %v", summary.Min, tt.expectedMin)
-				}
-				if math.Abs(summary.Max-tt.expectedMax) > 0.0001 {
-					t.Errorf("max = %v, want %v", summary.Max, tt.expectedMax)
-				}
-				if math.Abs(summary.Avg-tt.expectedAvg) > 0.0001 {
-					t.Errorf("avg = %v, want %v", summary.Avg, tt.expectedAvg)
-				}
-			}
-
-			// Verify first/last values and delta
-			if tt.expectFiniteStats {
-				if math.Abs(summary.FirstValue-tt.expectedFirstValue) > 0.0001 {
-					t.Errorf("firstValue = %v, want %v", summary.FirstValue, tt.expectedFirstValue)
-				}
-				if math.Abs(summary.LastValue-tt.expectedLastValue) > 0.0001 {
-					t.Errorf("lastValue = %v, want %v", summary.LastValue, tt.expectedLastValue)
-				}
-				if math.Abs(summary.Delta-tt.expectedDelta) > 0.0001 {
-					t.Errorf("delta = %v, want %v", summary.Delta, tt.expectedDelta)
-				}
-			} else if !math.IsNaN(tt.expectedFirstValue) || !math.IsNaN(summary.FirstValue) {
-				// For all NaN case, verify NaN values
-				if math.Abs(summary.FirstValue-tt.expectedFirstValue) > 0.0001 {
-					t.Errorf("firstValue = %v, want %v", summary.FirstValue, tt.expectedFirstValue)
-				}
-			}
+			assertStat(t, "min", summary.Min, tt.expectedMin)
+			assertStat(t, "max", summary.Max, tt.expectedMax)
+			assertStat(t, "avg", summary.Avg, tt.expectedAvg)
+			assertStat(t, "firstValue", summary.FirstValue, tt.expectedFirstValue)
+			assertStat(t, "lastValue", summary.LastValue, tt.expectedLastValue)
+			assertStat(t, "delta", summary.Delta, tt.expectedDelta)
 		})
+	}
+}
+
+// assertStat checks a summary statistic. A NaN want means the statistic must be nil.
+func assertStat(t *testing.T, name string, got *float64, want float64) {
+	t.Helper()
+	switch {
+	case math.IsNaN(want):
+		if got != nil {
+			t.Errorf("%s = %v, want nil", name, *got)
+		}
+	case got == nil:
+		t.Errorf("%s = nil, want %v", name, want)
+	case !isFinite(*got) || math.Abs(*got-want) > 0.0001:
+		t.Errorf("%s = %v, want %v", name, *got, want)
 	}
 }
 

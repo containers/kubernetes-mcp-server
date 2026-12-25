@@ -11,6 +11,15 @@ func isFinite(x float64) bool {
 	return !(math.IsNaN(x) || math.IsInf(x, 0))
 }
 
+// finiteOrNil returns nil for NaN and Inf. JSON has no representation for them,
+// so a single one would make the whole tool result fail to encode.
+func finiteOrNil(x float64) *float64 {
+	if !isFinite(x) {
+		return nil
+	}
+	return &x
+}
+
 // convertMetricToMap converts a model.Metric to map[string]string efficiently
 func convertMetricToMap(metric model.Metric) map[string]string {
 	labels := make(map[string]string, len(metric))
@@ -44,8 +53,10 @@ func CalculateSeriesSummary(metric model.Metric, values []model.SamplePair) Seri
 	summary.LastTimestamp = float64(values[count-1].Timestamp) / millisecondsPerSecond
 
 	// Get first and last values
-	summary.FirstValue = float64(values[0].Value)
-	summary.LastValue = float64(values[count-1].Value)
+	firstValue := float64(values[0].Value)
+	lastValue := float64(values[count-1].Value)
+	summary.FirstValue = finiteOrNil(firstValue)
+	summary.LastValue = finiteOrNil(lastValue)
 
 	// Process all values
 	for _, sample := range values {
@@ -86,13 +97,13 @@ func CalculateSeriesSummary(metric model.Metric, values []model.SamplePair) Seri
 	summary.NonFiniteCount = nonFiniteCount
 
 	if finiteCount > 0 {
-		summary.Min = minValue
-		summary.Max = maxValue
-		summary.Avg = sum / float64(finiteCount)
+		summary.Min = &minValue
+		summary.Max = &maxValue
+		summary.Avg = finiteOrNil(sum / float64(finiteCount))
 	}
 
 	// Calculate delta
-	summary.Delta = summary.LastValue - summary.FirstValue
+	summary.Delta = finiteOrNil(lastValue - firstValue)
 
 	return summary
 }

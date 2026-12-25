@@ -333,24 +333,33 @@
             "additionalProperties": false,
             "properties": {
               "avg": {
-                "description": "Average value of all finite samples in the series",
-                "type": "number"
+                "description": "Average value of all finite samples in the series, null if not a finite number",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "count": {
                 "description": "Total number of samples in the series",
                 "type": "integer"
               },
               "delta": {
-                "description": "Difference between last and first values (lastValue - firstValue)",
-                "type": "number"
+                "description": "Difference between last and first values (lastValue - firstValue), null if not a finite number",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "firstTimestamp": {
                 "description": "Timestamp of the first sample (Unix seconds)",
                 "type": "number"
               },
               "firstValue": {
-                "description": "Value of the first sample",
-                "type": "number"
+                "description": "Value of the first sample, null if not a finite number",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "hasInf": {
                 "description": "Whether the series contains any Inf values",
@@ -365,16 +374,25 @@
                 "type": "number"
               },
               "lastValue": {
-                "description": "Value of the last sample",
-                "type": "number"
+                "description": "Value of the last sample, null if not a finite number",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "max": {
-                "description": "Maximum value in the series (excluding NaN/Inf)",
-                "type": "number"
+                "description": "Maximum value in the series (excluding NaN/Inf), null if there are no finite samples",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "min": {
-                "description": "Minimum value in the series (excluding NaN/Inf)",
-                "type": "number"
+                "description": "Minimum value in the series (excluding NaN/Inf), null if there are no finite samples",
+                "type": [
+                  "null",
+                  "number"
+                ]
               },
               "nonFiniteCount": {
                 "description": "Count of NaN and Inf values in the series",

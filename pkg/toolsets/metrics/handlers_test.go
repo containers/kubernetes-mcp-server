@@ -2,13 +2,17 @@ package metrics
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/go-openapi/strfmt"
 	"github.com/prometheus/alertmanager/api/v2/models"
+	"github.com/prometheus/common/model"
+	"github.com/stretchr/testify/require"
 
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/alertmanager"
 	"github.com/containers/kubernetes-mcp-server/pkg/obs/metrics/prometheus"
@@ -175,6 +179,48 @@ func TestExecuteRangeQueryHandler_ExplicitTimeRange_RFC3339(t *testing.T) {
 	if result.Error != nil {
 		t.Fatalf("unexpected error: %v", result.Error)
 	}
+}
+
+func TestExecuteRangeQueryHandler_NonFiniteSamples(t *testing.T) {
+	series := func(handler string, values ...float64) *model.SampleStream {
+		stream := &model.SampleStream{Metric: model.Metric{"handler": model.LabelValue(handler)}}
+		for i, v := range values {
+			stream.Values = append(stream.Values, model.SamplePair{Timestamp: model.TimeFromUnix(int64(100 + i)), Value: model.SampleValue(v)})
+		}
+		return stream
+	}
+	mockClient := &MockedLoader{
+		ExecuteRangeQueryFunc: func(context.Context, string, time.Time, time.Time, time.Duration) (map[string]any, error) {
+			return map[string]any{"resultType": "matrix", "result": model.Matrix{
+				series("busy", 1, 3),
+				series("went-idle", 1, math.NaN()),
+				series("idle", math.NaN(), math.NaN()),
+			}}, nil
+		},
+	}
+
+	result, err := executeRangeQueryHandler(newPromParams(t, mockClient, map[string]any{"query": "up", "step": "1s"}))
+	require.NoError(t, err)
+	require.NoError(t, result.Error)
+
+	structured, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"resultType":"matrix","summary":[
+		{"series":{"handler":"busy"},"min":1,"max":3,"avg":2,"count":2,"firstTimestamp":100,"lastTimestamp":101,
+		 "firstValue":1,"lastValue":3,"delta":2,"hasNaN":false,"hasInf":false,"nonFiniteCount":0},
+		{"series":{"handler":"went-idle"},"min":1,"max":1,"avg":1,"count":2,"firstTimestamp":100,"lastTimestamp":101,
+		 "firstValue":1,"lastValue":null,"delta":null,"hasNaN":true,"hasInf":false,"nonFiniteCount":1},
+		{"series":{"handler":"idle"},"min":null,"max":null,"avg":null,"count":2,"firstTimestamp":100,"lastTimestamp":101,
+		 "firstValue":null,"lastValue":null,"delta":null,"hasNaN":true,"hasInf":false,"nonFiniteCount":2}
+	]}`, string(structured))
+	require.JSONEq(t, string(structured), result.Content)
+
+	// Clients validate structured content against the advertised schema, so it has to allow the nulls.
+	schema, err := rangeQueryOutputSchema.Resolve(nil)
+	require.NoError(t, err)
+	var decoded map[string]any
+	require.NoError(t, json.Unmarshal(structured, &decoded))
+	require.NoError(t, schema.Validate(decoded))
 }
 
 func TestExecuteRangeQueryHandler_StepParsing_ValidSteps(t *testing.T) {
