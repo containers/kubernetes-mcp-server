@@ -157,7 +157,7 @@
       "readOnlyHint": true,
       "title": "Execute Instant Query"
     },
-    "description": "Execute a PromQL instant query to get current/point-in-time values.\n\nPREREQUISITE: You MUST call list_metrics first to verify the metric exists\n\nWHEN TO USE:\n- Current state questions: \"What is the current error rate?\"\n- Point-in-time snapshots: \"How many pods are running?\"\n- Latest values: \"Which pods are in Pending state?\"\n\nThe 'query' parameter MUST use metric names that were returned by list_metrics.",
+    "description": "Execute a PromQL instant query to get current/point-in-time values.\n\nPREREQUISITE: You MUST call list_metrics first to verify the metric exists\n\nWHEN TO USE:\n- Current state questions: \"What is the current error rate?\"\n- Point-in-time snapshots: \"How many pods are running?\"\n- Latest values: \"Which pods are in Pending state?\"\n\nThe 'query' parameter MUST use metric names that were returned by list_metrics.\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "query": {
@@ -249,7 +249,7 @@
       "readOnlyHint": true,
       "title": "Execute Range Query"
     },
-    "description": "Execute a PromQL range query to get time-series data over a period.\n\nPREREQUISITE: You MUST call list_metrics first to verify the metric exists\n\nWHEN TO USE:\n- Trends over time: \"What was CPU usage over the last hour?\"\n- Rate calculations: \"How many requests per second?\"\n- Historical analysis: \"Were there any restarts in the last 5 minutes?\"\n\nTIME PARAMETERS:\n- 'duration': Look back from now (e.g., \"5m\", \"1h\", \"24h\")\n- 'step': Data point resolution (e.g., \"1m\" for 1-hour duration, \"5m\" for 24-hour duration)\n\nThe 'query' parameter MUST use metric names that were returned by list_metrics.",
+    "description": "Execute a PromQL range query to get time-series data over a period.\n\nPREREQUISITE: You MUST call list_metrics first to verify the metric exists\n\nWHEN TO USE:\n- Trends over time: \"What was CPU usage over the last hour?\"\n- Rate calculations: \"How many requests per second?\"\n- Historical analysis: \"Were there any restarts in the last 5 minutes?\"\n\nTIME PARAMETERS:\n- 'duration': Look back from now (e.g., \"5m\", \"1h\", \"24h\")\n- 'step': Data point resolution (e.g., \"1m\" for 1-hour duration, \"5m\" for 24-hour duration)\n\nThe 'query' parameter MUST use metric names that were returned by list_metrics.\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "duration": {
@@ -577,7 +577,7 @@
       "readOnlyHint": true,
       "title": "Get Label Names"
     },
-    "description": "Get all label names (dimensions) available for filtering a metric.\n\nWHEN TO USE (after calling list_metrics):\n- To discover how to filter metrics (by namespace, pod, service, etc.)\n- Before constructing label matchers in PromQL queries\n\nThe 'metric' parameter should use a metric name from list_metrics output.",
+    "description": "Get all label names (dimensions) available for filtering a metric.\n\nWHEN TO USE (after calling list_metrics):\n- To discover how to filter metrics (by namespace, pod, service, etc.)\n- Before constructing label matchers in PromQL queries\n\nThe 'metric' parameter should use a metric name from list_metrics output.\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "end": {
@@ -633,7 +633,7 @@
       "readOnlyHint": true,
       "title": "Get Label Values"
     },
-    "description": "Get all unique values for a specific label.\n\nWHEN TO USE (after calling list_metrics and get_label_names):\n- To find exact label values for filtering (namespace names, pod names, etc.)\n- To see what values exist before constructing queries\n\nThe 'metric' parameter should use a metric name from list_metrics output.",
+    "description": "Get all unique values for a specific label.\n\nWHEN TO USE (after calling list_metrics and get_label_names):\n- To find exact label values for filtering (namespace names, pod names, etc.)\n- To see what values exist before constructing queries\n\nThe 'metric' parameter should use a metric name from list_metrics output.\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "end": {
@@ -696,7 +696,7 @@
       "readOnlyHint": true,
       "title": "Get Series"
     },
-    "description": "Get time series matching selectors and preview cardinality.\n\nWHEN TO USE (optional, after calling list_metrics):\n- To verify label filters match expected series before querying\n- To check cardinality and avoid slow queries\n\nCARDINALITY GUIDANCE:\n- \u003c100 series: Safe\n- 100-1000: Usually fine\n- \u003e1000: Add more label filters\n\nThe selector should use metric names from list_metrics output.",
+    "description": "Get time series matching selectors and preview cardinality.\n\nWHEN TO USE (optional, after calling list_metrics):\n- To verify label filters match expected series before querying\n- To check cardinality and avoid slow queries\n\nCARDINALITY GUIDANCE:\n- \u003c100 series: Safe\n- 100-1000: Usually fine\n- \u003e1000: Add more label filters\n\nThe selector should use metric names from list_metrics output.\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "end": {
@@ -892,7 +892,7 @@
       "readOnlyHint": true,
       "title": "List Available Metrics"
     },
-    "description": "MANDATORY FIRST STEP: List all available metric names in Prometheus.\n\nYOU MUST CALL THIS TOOL BEFORE ANY OTHER QUERY TOOL\n\nThis tool MUST be called first for EVERY observability question to:\n1. Discover what metrics actually exist in this environment\n2. Find the EXACT metric name to use in queries\n3. Avoid querying non-existent metrics\n4. The 'name_regex' parameter should always be provided, and be a best guess of what the metric would be named like.\n5. Do not use a blanket regex like .* or .+ in the 'name_regex' parameter. Use specific ones like kube.*, node.*, etc.\n\nREGEX PATTERN GUIDANCE:\n- Prometheus metrics are typically prefixed (e.g., 'prometheus_tsdb_head_series', 'kube_pod_status_phase')\n- To match metrics CONTAINING a substring, use wildcards: '.*tsdb.*' matches 'prometheus_tsdb_head_series'\n- Without wildcards, the pattern matches EXACTLY: 'tsdb' only matches a metric literally named 'tsdb' (which rarely exists)\n- Common patterns: 'kube_pod.*' (pods), '.*memory.*' (memory-related), 'node_.*' (node metrics)\n- If you get empty results, try adding '.*' before/after your search term\n\nNEVER skip this step. NEVER guess metric names. Metric names vary between environments.\n\nAfter calling this tool:\n1. Search the returned list for relevant metrics\n2. Use the EXACT metric name found in subsequent queries\n3. If no relevant metric exists, inform the user",
+    "description": "MANDATORY FIRST STEP: List all available metric names in Prometheus.\n\nYOU MUST CALL THIS TOOL BEFORE ANY OTHER QUERY TOOL\n\nThis tool MUST be called first for EVERY observability question to:\n1. Discover what metrics actually exist in this environment\n2. Find the EXACT metric name to use in queries\n3. Avoid querying non-existent metrics\n4. The 'name_regex' parameter should always be provided, and be a best guess of what the metric would be named like.\n5. Do not use a blanket regex like .* or .+ in the 'name_regex' parameter. Use specific ones like kube.*, node.*, etc.\n\nREGEX PATTERN GUIDANCE:\n- Prometheus metrics are typically prefixed (e.g., 'prometheus_tsdb_head_series', 'kube_pod_status_phase')\n- To match metrics CONTAINING a substring, use wildcards: '.*tsdb.*' matches 'prometheus_tsdb_head_series'\n- Without wildcards, the pattern matches EXACTLY: 'tsdb' only matches a metric literally named 'tsdb' (which rarely exists)\n- Common patterns: 'kube_pod.*' (pods), '.*memory.*' (memory-related), 'node_.*' (node metrics)\n- If you get empty results, try adding '.*' before/after your search term\n\nNEVER skip this step. NEVER guess metric names. Metric names vary between environments.\n\nAfter calling this tool:\n1. Search the returned list for relevant metrics\n2. Use the EXACT metric name found in subsequent queries\n3. If no relevant metric exists, inform the user\n\nWith several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.",
     "inputSchema": {
       "properties": {
         "name_regex": {
@@ -946,7 +946,7 @@
       "readOnlyHint": true,
       "title": "Show Timeseries Chart"
     },
-    "description": "Display the results as an interactive timeseries chart.\n\nThis tool works like execute_range_query but renders the results as a visual chart in the UI clients.\nUse it when the user wants to see a graph or visualization of time-series data and to use visuals to provide the answer.\nUse the show_timeseries as the last tool call after all the other Prometheus tool calls where finalized.\n\nTIME PARAMETERS:\n- 'duration': Look back from now (e.g., \"5m\", \"1h\", \"24h\")\n- 'step': Data point resolution (e.g., \"1m\" for 1-hour duration, \"5m\" for 24-hour duration)\n- 'title': A descriptive chart title (e.g., \"API Error Rate Over Last Hour\")\n- 'description': An explanation of the chart's meaning or context (e.g., \"Shows the rate of HTTP 5xx errors per second, broken down by pod\")\n\nThe 'query' parameter MUST be a range query and must use metric names that were returned by list_metrics.",
+    "description": "Display the results as an interactive timeseries chart.\n\nThis tool works like execute_range_query but renders the results as a visual chart in the UI clients.\nUse it when the user wants to see a graph or visualization of time-series data and to use visuals to provide the answer.\nUse the show_timeseries as the last tool call after all the other Prometheus tool calls where finalized.\nThis tool has no target parameter and uses the default target only. Do not use it for a query that you ran against another target.\n\nTIME PARAMETERS:\n- 'duration': Look back from now (e.g., \"5m\", \"1h\", \"24h\")\n- 'step': Data point resolution (e.g., \"1m\" for 1-hour duration, \"5m\" for 24-hour duration)\n- 'title': A descriptive chart title (e.g., \"API Error Rate Over Last Hour\")\n- 'description': An explanation of the chart's meaning or context (e.g., \"Shows the rate of HTTP 5xx errors per second, broken down by pod\")\n\nThe 'query' parameter MUST be a range query and must use metric names that were returned by list_metrics.",
     "inputSchema": {
       "properties": {
         "description": {

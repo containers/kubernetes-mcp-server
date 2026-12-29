@@ -47,6 +47,15 @@ func getPromClient(params api.ToolHandlerParams) (prometheus.Loader, error) {
 
 	// Get metrics backend URL from config, fallback to default
 	metricsBackendURL := cfg.PrometheusURL
+	if k, ok := params.KubernetesClient.(interface{ PrometheusURL() (string, error) }); ok {
+		clusterURL, err := k.PrometheusURL()
+		if err != nil {
+			return nil, err
+		}
+		if clusterURL != "" {
+			metricsBackendURL = clusterURL
+		}
+	}
 	if metricsBackendURL == "" {
 		metricsBackendURL = defaultPrometheusURL
 		klogutil.FromContext(params.Context).Info("No prometheus_url configured, using default", "url", defaultPrometheusURL)

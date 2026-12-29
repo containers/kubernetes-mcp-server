@@ -25,7 +25,7 @@ func initListMetrics() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "list_metrics",
-			Description: ListMetricsPrompt,
+			Description: ListMetricsPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
 				Properties: map[string]*jsonschema.Schema{
@@ -45,9 +45,8 @@ func initListMetrics() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      listMetricsHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: listMetricsHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
@@ -55,7 +54,7 @@ func initExecuteInstantQuery() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "execute_instant_query",
-			Description: ExecuteInstantQueryPrompt,
+			Description: ExecuteInstantQueryPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
 				Properties: map[string]*jsonschema.Schema{
@@ -79,9 +78,8 @@ func initExecuteInstantQuery() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      executeInstantQueryHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: executeInstantQueryHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
@@ -114,10 +112,10 @@ func initExecuteRangeQuery() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "execute_range_query",
-			Description: ExecuteRangeQueryPrompt,
+			Description: ExecuteRangeQueryPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type:       "object",
-				Properties: rangeQueryParams,
+				Properties: maps.Clone(rangeQueryParams),
 				Required:   []string{"query", "step"},
 			},
 			OutputSchema: rangeQueryOutputSchema,
@@ -129,9 +127,8 @@ func initExecuteRangeQuery() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      executeRangeQueryHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: executeRangeQueryHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
@@ -179,7 +176,7 @@ func initGetLabelNames() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "get_label_names",
-			Description: GetLabelNamesPrompt,
+			Description: GetLabelNamesPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
 				Properties: map[string]*jsonschema.Schema{
@@ -206,9 +203,8 @@ func initGetLabelNames() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      getLabelNamesHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: getLabelNamesHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
@@ -216,7 +212,7 @@ func initGetLabelValues() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "get_label_values",
-			Description: GetLabelValuesPrompt,
+			Description: GetLabelValuesPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
 				Properties: map[string]*jsonschema.Schema{
@@ -248,9 +244,8 @@ func initGetLabelValues() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      getLabelValuesHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: getLabelValuesHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
@@ -258,7 +253,7 @@ func initGetSeries() api.ServerTool {
 	return api.ServerTool{
 		Tool: api.Tool{
 			Name:        "get_series",
-			Description: GetSeriesPrompt,
+			Description: GetSeriesPrompt + sharedBackendNote,
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
 				Properties: map[string]*jsonschema.Schema{
@@ -286,9 +281,8 @@ func initGetSeries() api.ServerTool {
 				OpenWorldHint:   new(true),
 			},
 		},
-		Handler:      getSeriesHandler,
-		ClusterAware: new(false),
-		RBAC:         rbacNoKubernetes(),
+		Handler: getSeriesHandler,
+		RBAC:    rbacNoKubernetes(),
 	}
 }
 
