@@ -99,6 +99,7 @@ The 'query' parameter MUST use metric names that were returned by list_metrics.`
 This tool works like execute_range_query but renders the results as a visual chart in the UI clients.
 Use it when the user wants to see a graph or visualization of time-series data and to use visuals to provide the answer.
 Use the show_timeseries as the last tool call after all the other Prometheus tool calls where finalized.
+This tool has no target parameter and uses the default target only. Do not use it for a query that you ran against another target.
 
 TIME PARAMETERS:
 - 'duration': Look back from now (e.g., "5m", "1h", "24h")
@@ -136,6 +137,11 @@ CARDINALITY GUIDANCE:
 - >1000: Add more label filters
 
 The selector should use metric names from list_metrics output.`
+
+	// sharedBackendNote ends the description of each cluster-aware Prometheus tool.
+	sharedBackendNote = `
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.`
 
 	GetAlertsPrompt = `Get alerts from Alertmanager.
 

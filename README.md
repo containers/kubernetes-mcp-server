@@ -1048,6 +1048,8 @@ After calling this tool:
 1. Search the returned list for relevant metrics
 2. Use the EXACT metric name found in subsequent queries
 3. If no relevant metric exists, inform the user
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `name_regex` (`string`) **(required)** - Regex pattern to filter metric names. IMPORTANT: Metric names are typically prefixed (e.g., 'prometheus_tsdb_head_series'). Use wildcards to match substrings: '.*tsdb.*' matches any metric containing 'tsdb', while 'tsdb' only matches the exact string 'tsdb'. Examples: 'http_.*' (starts with http_), '.*memory.*' (contains memory), 'node_.*' (starts with node_). This parameter is required. Don't pass in blanket regex like '.*' or '.+'.
 
 - **execute_instant_query** - Execute a PromQL instant query to get current/point-in-time values.
@@ -1060,6 +1062,8 @@ WHEN TO USE:
 - Latest values: "Which pods are in Pending state?"
 
 The 'query' parameter MUST use metric names that were returned by list_metrics.
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `query` (`string`) **(required)** - PromQL query string using metric names verified via list_metrics
   - `time` (`string`) - Evaluation time as RFC3339 or Unix timestamp. Omit or use 'NOW' for current time.
 
@@ -1077,6 +1081,8 @@ TIME PARAMETERS:
 - 'step': Data point resolution (e.g., "1m" for 1-hour duration, "5m" for 24-hour duration)
 
 The 'query' parameter MUST use metric names that were returned by list_metrics.
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `duration` (`string`) - Duration to look back from now (e.g., '1h', '30m', '1d', '2w') (optional)
   - `end` (`string`) - End time as RFC3339 or Unix timestamp (optional). Use `NOW` for current time.
   - `query` (`string`) **(required)** - PromQL query string using metric names verified via list_metrics
@@ -1088,6 +1094,7 @@ The 'query' parameter MUST use metric names that were returned by list_metrics.
 This tool works like execute_range_query but renders the results as a visual chart in the UI clients.
 Use it when the user wants to see a graph or visualization of time-series data and to use visuals to provide the answer.
 Use the show_timeseries as the last tool call after all the other Prometheus tool calls where finalized.
+This tool has no target parameter and uses the default target only. Do not use it for a query that you ran against another target.
 
 TIME PARAMETERS:
 - 'duration': Look back from now (e.g., "5m", "1h", "24h")
@@ -1111,6 +1118,8 @@ WHEN TO USE (after calling list_metrics):
 - Before constructing label matchers in PromQL queries
 
 The 'metric' parameter should use a metric name from list_metrics output.
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `end` (`string`) - End time for label discovery as RFC3339 or Unix timestamp (optional, defaults to now)
   - `metric` (`string`) - Metric name (from list_metrics) to get label names for. Leave empty for all metrics.
   - `start` (`string`) - Start time for label discovery as RFC3339 or Unix timestamp (optional, defaults to 1 hour ago)
@@ -1122,6 +1131,8 @@ WHEN TO USE (after calling list_metrics and get_label_names):
 - To see what values exist before constructing queries
 
 The 'metric' parameter should use a metric name from list_metrics output.
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `end` (`string`) - End time for label value discovery as RFC3339 or Unix timestamp (optional, defaults to now)
   - `label` (`string`) **(required)** - Label name (from get_label_names) to get values for
   - `metric` (`string`) - Metric name (from list_metrics) to scope the label values to. Leave empty for all metrics.
@@ -1139,6 +1150,8 @@ CARDINALITY GUIDANCE:
 - >1000: Add more label filters
 
 The selector should use metric names from list_metrics output.
+
+With several targets, results come from the backend of the selected target only if that target has its own Prometheus URL. Otherwise they come from the shared backend and are not limited to that target.
   - `end` (`string`) - End time for series discovery as RFC3339 or Unix timestamp (optional, defaults to now)
   - `matches` (`string`) **(required)** - PromQL series selector using metric names from list_metrics
   - `start` (`string`) - Start time for series discovery as RFC3339 or Unix timestamp (optional, defaults to 1 hour ago)

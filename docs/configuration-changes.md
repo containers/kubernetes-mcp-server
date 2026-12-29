@@ -12,6 +12,7 @@
 - [Upgrading from 0.0.66](#upgrading-from-0066)
 - [Upgrading from 0.1.z](#upgrading-from-01z)
   - [Target compatibility filters on by default](#target-compatibility-filters-on-by-default)
+  - [Prometheus tools use the selected target](#prometheus-tools-use-the-selected-target)
 
 This document records configuration changes that may require action when upgrading between releases. Add newer release transitions as separate sections so upgrade guidance remains available without cluttering the current [configuration reference](configuration.md).
 
@@ -202,3 +203,9 @@ The old key is deprecated. It is still read for a release or two and logs a warn
 | any value | set | the new key wins |
 
 Rename the key in your config to silence the warning.
+
+### Prometheus tools use the selected target
+
+With several targets, the `observability/metrics` query tools (`list_metrics`, `execute_instant_query`, `execute_range_query`, `get_label_names`, `get_label_values`, `get_series`) now advertise the target parameter. A call for a target uses the client configuration of that target, also for the shared `prometheus_url`. With the toolset's `auth_mode` set to `"kubeconfig"`, the shared backend then receives the bearer token of the selected target and no longer only the token of the default target.
+
+To keep the backends separate, set `prometheusURL` in the `kubernetes-mcp-server` extension of each kubeconfig cluster. See [Metrics Configuration](configuration.md#metrics-configuration).

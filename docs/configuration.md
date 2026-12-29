@@ -42,6 +42,7 @@ For release-to-release migrations, see [Configuration Changes](configuration-cha
   - [Confirmation Rules](#confirmation-rules)
   - [Toolset-Specific Configuration](#toolset-specific-configuration)
     - [Helm Configuration](#helm-configuration)
+    - [Metrics Configuration](#metrics-configuration)
   - [Cluster Provider Configuration](#cluster-provider-configuration)
 - [Environment Variables](#environment-variables)
 - [CLI](#cli)
@@ -608,6 +609,8 @@ Notes:
 - The initial fetch happens at manager creation; if it fails (unreachable endpoint, non-PEM response), manager creation fails rather than silently using an empty trust store. For the default context that is startup; lazily-created contexts (other targets) surface the error on first use.
 - Applies to every cluster provider strategy backed by a kubeconfig (`kubeconfig` and `kcp`).
 
+The same extension can also carry a per-cluster Prometheus URL for the `observability/metrics` toolset; see [Metrics Configuration](#metrics-configuration).
+
 ### Cluster Authorization
 
 Kubernetes RBAC on the identity this server authenticates as is the access control to rely on for Kubernetes API calls. That identity is either the client's bearer token or a server credential such as a kubeconfig user or an in-cluster ServiceAccount. Scope a server credential with a Role or ClusterRole, as described in the [Kubernetes setup guide](getting-started-kubernetes.md). That boundary still holds when a tool annotation is wrong or the same credentials are used outside this process. [Tool RBAC metadata](tool-rbac-metadata.md) tells a client which permissions a tool may need so it can prepare that RBAC. The metadata does not grant access.
@@ -1161,6 +1164,38 @@ The Helm toolset supports an optional `allowed_registries` allowlist to restrict
 
 Refer to individual toolset documentation for available options:
 - [Kiali Configuration](KIALI.md)
+
+#### Metrics Configuration
+
+The `observability/metrics` toolset queries the Prometheus-compatible endpoint (Prometheus or Thanos Querier) set in `prometheus_url`:
+
+```toml
+[toolset_configs."observability/metrics"]
+prometheus_url = "https://prometheus.example.com"
+```
+
+With several targets, a kubeconfig cluster entry can override that URL for its own cluster through the `kubernetes-mcp-server` extension:
+
+```yaml
+apiVersion: v1
+clusters:
+- name: production
+  cluster:
+    server: https://kubernetes.default.svc
+    extensions:
+    - name: kubernetes-mcp-server
+      extension:
+        prometheusURL: https://thanos.production.example.com
+```
+
+**Behavior:**
+
+- The URL for a query is the `prometheusURL` of the selected cluster, then `prometheus_url`, then the default `http://localhost:9090`.
+- `prometheusURL` must be an `http` or `https` URL with a host. With an invalid value, or an extension that is not an object, the Prometheus tools return an error for that context and do not fall back to `prometheus_url`. Other tools are not affected.
+- When the server has several targets, `list_metrics`, `execute_instant_query`, `execute_range_query`, `get_label_names`, `get_label_values` and `get_series` advertise the target parameter. `show_timeseries` and the alert and silence tools do not advertise it, and use the default context when it is not set.
+- With the `kcp` strategy, only the default workspace reads `prometheusURL`; other workspaces use `prometheus_url`.
+
+> **Warning:** A target without `prometheusURL` queries the shared `prometheus_url`. The result is not limited to that target: it is whatever the shared backend returns. The request also uses the client configuration of the selected target, so with the toolset's `auth_mode` set to `"kubeconfig"` the shared backend receives the bearer token of that target (a static token or a token file; exec-plugin and client-certificate credentials are not sent). Set `prometheusURL` on every cluster if the backends must stay separate.
 
 ### Cluster Provider Configuration
 

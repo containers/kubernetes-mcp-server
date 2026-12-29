@@ -57,6 +57,8 @@ type Kubernetes struct {
 	dynamicClient      dynamic.Interface
 	metricsV1beta1     *metricsv1beta1.MetricsV1beta1Client
 	schemaCache        *openAPISchemaCache
+	prometheusURL      string
+	prometheusURLErr   error
 }
 
 var _ api.KubernetesClient = (*Kubernetes)(nil)
