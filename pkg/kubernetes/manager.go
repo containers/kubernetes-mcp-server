@@ -84,6 +84,7 @@ func NewKubeconfigManager(ctx context.Context, cfg *config.Config, kubeconfigCon
 	}
 	manager.caRefresher = caRefresher
 	manager.kubeContext = resolvedContext
+	manager.kubernetes.prometheusURL, manager.kubernetes.prometheusURLErr = prometheusURLOfContext(&rawConfig, resolvedContext)
 	return manager, nil
 }
 
@@ -263,6 +264,7 @@ func (m *Manager) Derived(ctx context.Context) (*Kubernetes, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create derived client: %w", err)
 	}
+	derived.prometheusURL, derived.prometheusURLErr = m.kubernetes.prometheusURL, m.kubernetes.prometheusURLErr
 	context.AfterFunc(ctx, derived.close)
 	return derived, nil
 }

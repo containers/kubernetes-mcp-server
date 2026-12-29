@@ -46,7 +46,7 @@ import (
 // cache file in sync with the served CA.
 
 const (
-	// caExtensionName is the kubeconfig cluster extension key carrying caURL.
+	// caExtensionName is the kubeconfig cluster extension key carrying caURL and prometheusURL.
 	caExtensionName = "kubernetes-mcp-server"
 	// caCacheSubdir is the base name of the cache directory below the
 	// system temp dir. See caCacheDirName for the per-user suffix.
@@ -104,23 +104,60 @@ var CAFetchClientFactory = func() *http.Client {
 }
 
 func caURLFromClusterExtensions(cluster *clientcmdapi.Cluster) string {
+	var ext struct {
+		CAURL string `json:"caURL"`
+	}
+	if err := decodeClusterExtension(cluster, &ext); err != nil {
+		return ""
+	}
+	return ext.CAURL
+}
+
+func decodeClusterExtension(cluster *clientcmdapi.Cluster, out any) error {
 	obj, ok := cluster.Extensions[caExtensionName]
 	if !ok || obj == nil {
-		return ""
+		return nil
 	}
 	// Extensions decode to runtime.Object; concrete shapes vary by codec
 	// (RawExtension, unstructured), so JSON round-trip covers all of them.
 	data, err := json.Marshal(obj)
 	if err != nil {
-		return ""
+		return err
+	}
+	return json.Unmarshal(data, out)
+}
+
+func prometheusURLOfContext(rawConfig *clientcmdapi.Config, contextName string) (string, error) {
+	contextInfo, ok := rawConfig.Contexts[contextName]
+	if !ok || contextInfo == nil {
+		return "", nil
+	}
+	cluster, ok := rawConfig.Clusters[contextInfo.Cluster]
+	if !ok || cluster == nil {
+		return "", nil
 	}
 	var ext struct {
-		CAURL string `json:"caURL"`
+		PrometheusURL string `json:"prometheusURL"`
 	}
-	if err := json.Unmarshal(data, &ext); err != nil {
-		return ""
+	if err := decodeClusterExtension(cluster, &ext); err != nil {
+		return "", fmt.Errorf("context %q: invalid %s extension: %w", contextName, caExtensionName, err)
 	}
-	return ext.CAURL
+	if ext.PrometheusURL == "" {
+		return "", nil
+	}
+	u, err := url.Parse(ext.PrometheusURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("context %q: invalid prometheusURL, want an http or https URL with a host", contextName)
+	}
+	return ext.PrometheusURL, nil
+}
+
+// PrometheusURL returns the prometheusURL of this cluster's kubeconfig
+// extension, or an empty string when the cluster has none. An invalid value
+// is an error here and not at manager creation, so that it only affects the
+// tools that query Prometheus.
+func (k *Kubernetes) PrometheusURL() (string, error) {
+	return k.prometheusURL, k.prometheusURLErr
 }
 
 func validateCAURL(caURL string) error {
