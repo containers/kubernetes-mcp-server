@@ -42,7 +42,7 @@ func NewImageToolContent(data []byte, mimeType string) *ToolContent {
 	return &ToolContent{Data: dataCopy, MIMEType: mimeType}
 }
 
-// TargetCompatibilityFilter reports whether a ServerTool should be exposed.
+// TargetCompatibilityFilter reports whether a ServerTool or ServerPrompt should be exposed.
 // With more than one filter on a tool, the filters run together and this context
 // is canceled as soon as any of them returns false.
 type TargetCompatibilityFilter func(context.Context) bool

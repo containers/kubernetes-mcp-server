@@ -34,7 +34,7 @@ func noopElicitor() *mockElicitor {
 }
 
 func (s *WindowsGoldenImageSuite) TestPromptRegistration() {
-	prompts := initWindowsGoldenImage()
+	prompts := initWindowsGoldenImage(nil)
 	s.Require().Len(prompts, 1, "Expected 1 prompt")
 	s.Equal("windows-golden-image", prompts[0].Prompt.Name)
 	s.Equal(fmt.Sprintf("%s Windows Golden Image Creator", kubevirtdefaults.ProductName()), prompts[0].Prompt.Title)
@@ -45,7 +45,7 @@ func (s *WindowsGoldenImageSuite) TestPromptRegistration() {
 }
 
 func (s *WindowsGoldenImageSuite) TestRequiredArgument() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	s.Run("missing winImageDownloadURL returns error", func() {
 		params := api.PromptHandlerParams{
@@ -63,7 +63,7 @@ func (s *WindowsGoldenImageSuite) TestRequiredArgument() {
 }
 
 func (s *WindowsGoldenImageSuite) TestURLSchemeValidation() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	s.Run("rejects http URL", func() {
 		params := api.PromptHandlerParams{
@@ -117,7 +117,7 @@ func (s *WindowsGoldenImageSuite) TestURLSchemeValidation() {
 }
 
 func (s *WindowsGoldenImageSuite) TestUnsupportedVersion() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	params := api.PromptHandlerParams{
 		Request: &mockPromptCallRequest{
@@ -137,7 +137,7 @@ func (s *WindowsGoldenImageSuite) TestUnsupportedVersion() {
 }
 
 func (s *WindowsGoldenImageSuite) TestVersionDefaultsInOutput() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	tests := []struct {
 		version      string
@@ -174,7 +174,7 @@ func (s *WindowsGoldenImageSuite) TestVersionDefaultsInOutput() {
 }
 
 func (s *WindowsGoldenImageSuite) TestDefaultVersion() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	params := api.PromptHandlerParams{
 		Request: &mockPromptCallRequest{
@@ -203,7 +203,7 @@ func (s *WindowsGoldenImageSuite) TestDefaultVersion() {
 }
 
 func (s *WindowsGoldenImageSuite) TestVersionParameter() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	s.Run("specific version appears in output YAML", func() {
 		params := api.PromptHandlerParams{
@@ -245,7 +245,7 @@ func (s *WindowsGoldenImageSuite) TestVersionParameter() {
 }
 
 func (s *WindowsGoldenImageSuite) TestEULAElicitation() {
-	handler := initWindowsGoldenImage()[0].Handler
+	handler := initWindowsGoldenImage(nil)[0].Handler
 
 	baseArgs := map[string]string{
 		"winImageDownloadURL": "https://example.com/win.iso",

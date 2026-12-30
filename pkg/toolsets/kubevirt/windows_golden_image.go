@@ -10,6 +10,7 @@ import (
 
 	"github.com/containers/kubernetes-mcp-server/pkg/api"
 	"github.com/containers/kubernetes-mcp-server/pkg/config"
+	kubevirtapi "github.com/containers/kubernetes-mcp-server/pkg/kubevirt"
 	kubevirt "github.com/containers/kubernetes-mcp-server/pkg/toolsets/kubevirt/internal/defaults"
 	pod "github.com/tektoncd/pipeline/pkg/apis/pipeline/pod"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
@@ -60,7 +61,7 @@ var windowsVersionDefaults = map[string]windowsDefaults{
 	},
 }
 
-func initWindowsGoldenImage() []api.ServerPrompt {
+func initWindowsGoldenImage(inspector api.ClusterInspector) []api.ServerPrompt {
 	return []api.ServerPrompt{
 		{
 			Prompt: config.Prompt{
@@ -90,9 +91,10 @@ func initWindowsGoldenImage() []api.ServerPrompt {
 					},
 				},
 			},
-			RBAC:         api.RBACNone(),
-			Handler:      windowsGoldenImageHandler,
-			ClusterAware: ptr.To(false),
+			RBAC:                       api.RBACNone(),
+			Handler:                    windowsGoldenImageHandler,
+			ClusterAware:               ptr.To(false),
+			TargetCompatibilityFilters: []api.TargetCompatibilityFilter{kubevirtapi.HasVirtualMachine(inspector)},
 		},
 	}
 }

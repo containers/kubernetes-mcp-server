@@ -18,7 +18,7 @@ import (
 )
 
 // initVMTroubleshoot initializes the VM troubleshooting prompt
-func initVMTroubleshoot() []api.ServerPrompt {
+func initVMTroubleshoot(inspector api.ClusterInspector) []api.ServerPrompt {
 	return []api.ServerPrompt{
 		{
 			Prompt: config.Prompt{
@@ -67,7 +67,8 @@ func initVMTroubleshoot() []api.ServerPrompt {
 					Namespace: &api.RBACNamespace{Argument: "namespace"},
 				},
 			),
-			Handler: vmTroubleshootHandler,
+			TargetCompatibilityFilters: []api.TargetCompatibilityFilter{kubevirt.HasVirtualMachine(inspector)},
+			Handler:                    vmTroubleshootHandler,
 		},
 	}
 }

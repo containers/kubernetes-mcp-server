@@ -45,7 +45,7 @@ type VMTroubleshootSuite struct {
 
 func (s *VMTroubleshootSuite) TestVMTroubleshootPrompt() {
 	s.Run("prompt is registered", func() {
-		prompts := initVMTroubleshoot()
+		prompts := initVMTroubleshoot(nil)
 		s.Require().Len(prompts, 1, "Expected 1 prompt")
 		s.Equal("vm-troubleshoot", prompts[0].Prompt.Name)
 		s.Equal(fmt.Sprintf("%s VirtualMachine Troubleshoot", kubevirtdefaults.ProductName()), prompts[0].Prompt.Title)
@@ -53,7 +53,7 @@ func (s *VMTroubleshootSuite) TestVMTroubleshootPrompt() {
 	})
 
 	s.Run("returns error for missing namespace", func() {
-		prompts := initVMTroubleshoot()
+		prompts := initVMTroubleshoot(nil)
 		handler := prompts[0].Handler
 
 		params := api.PromptHandlerParams{
@@ -71,7 +71,7 @@ func (s *VMTroubleshootSuite) TestVMTroubleshootPrompt() {
 	})
 
 	s.Run("returns error for missing name", func() {
-		prompts := initVMTroubleshoot()
+		prompts := initVMTroubleshoot(nil)
 		handler := prompts[0].Handler
 
 		params := api.PromptHandlerParams{
