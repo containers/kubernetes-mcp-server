@@ -109,7 +109,7 @@ func (c *Configuration) compatibilityTimeout() time.Duration {
 	return defaultTargetCompatibilityTimeout
 }
 
-// targetCompatible reports whether every filter accepts the tool.
+// targetCompatible reports whether every filter accepts the target.
 // One filter runs on the caller goroutine. Additional filters run concurrently;
 // the first rejection cancels the others.
 func targetCompatible(ctx context.Context, filters []api.TargetCompatibilityFilter) bool {
@@ -508,34 +508,40 @@ func (s *Server) collectApplicableTools(ctx context.Context, cfg *Configuration)
 		return candidates
 	}
 
-	// Evaluate target-compatibility filters concurrently under one shared startup
-	// budget so a stalled context cannot multiply per-request discovery timeouts
-	// across tools and block initialization.
-	compatCtx, cancel := context.WithTimeout(ctx, cfg.compatibilityTimeout())
+	return filterTargetCompatible(ctx, cfg.compatibilityTimeout(), candidates,
+		func(tool api.ServerTool) []api.TargetCompatibilityFilter { return tool.TargetCompatibilityFilters })
+}
+
+// filterTargetCompatible returns the items accepted by all of their filters, preserving order.
+// Filters are evaluated concurrently under one shared startup budget so a stalled context
+// cannot multiply per-request discovery timeouts across items and block initialization.
+func filterTargetCompatible[T any](ctx context.Context, timeout time.Duration, items []T, filtersOf func(T) []api.TargetCompatibilityFilter) []T {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	keep := make([]bool, len(candidates))
+	keep := make([]bool, len(items))
 	var wg sync.WaitGroup
-	for i, tool := range candidates {
-		if len(tool.TargetCompatibilityFilters) == 0 {
+	for i, item := range items {
+		filters := filtersOf(item)
+		if len(filters) == 0 {
 			keep[i] = true
 			continue
 		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			keep[i] = targetCompatible(compatCtx, tool.TargetCompatibilityFilters)
+			keep[i] = targetCompatible(ctx, filters)
 		}()
 	}
 	wg.Wait()
 
-	tools := make([]api.ServerTool, 0, len(candidates))
-	for i, tool := range candidates {
+	compatible := make([]T, 0, len(items))
+	for i, item := range items {
 		if keep[i] {
-			tools = append(tools, tool)
+			compatible = append(compatible, item)
 		}
 	}
-	return tools
+	return compatible
 }
 
 func (s *Server) toolsetContext(cfg *Configuration) api.ToolsetContext {
@@ -604,6 +610,12 @@ func (s *Server) collectApplicablePrompts(ctx context.Context, cfg *Configuratio
 		for _, prompt := range toolset.GetPrompts(ctx, toolsetContext) {
 			toolsetPrompts = append(toolsetPrompts, mutator(prompt))
 		}
+	}
+	if cfg.EnableTargetCompatibilityToolFilters.Get() {
+		toolsetPrompts = filterTargetCompatible(ctx, cfg.compatibilityTimeout(), toolsetPrompts,
+			func(prompt api.ServerPrompt) []api.TargetCompatibilityFilter {
+				return prompt.TargetCompatibilityFilters
+			})
 	}
 	configPrompts := prompts.ToServerPrompts(cfg.Prompts.Get())
 	return prompts.MergePrompts(toolsetPrompts, configPrompts)

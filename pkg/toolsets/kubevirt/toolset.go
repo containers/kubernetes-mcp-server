@@ -40,10 +40,10 @@ func (t *Toolset) GetTools(_ context.Context, toolsetContext api.ToolsetContext)
 	)
 }
 
-func (t *Toolset) GetPrompts(_ context.Context, _ api.ToolsetContext) []api.ServerPrompt {
+func (t *Toolset) GetPrompts(_ context.Context, toolsetContext api.ToolsetContext) []api.ServerPrompt {
 	return slices.Concat(
-		initVMTroubleshoot(),
-		initWindowsGoldenImage(),
+		initVMTroubleshoot(toolsetContext.Inspector),
+		initWindowsGoldenImage(toolsetContext.Inspector),
 		initHCOStatus(),
 	)
 }

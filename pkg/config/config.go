@@ -303,7 +303,7 @@ type Config struct {
 	// When enabled, validates resources, schemas, and RBAC before execution.
 	// Defaults to false.
 	ValidationEnabled Option[bool]
-	// EnableTargetCompatibilityToolFilters enables filtering of tools based on
+	// EnableTargetCompatibilityToolFilters enables filtering of tools and prompts based on
 	// cluster target compatibility (e.g., hiding OpenShift-specific tools when
 	// connected to a non-OpenShift cluster).
 	// Defaults to true.
@@ -473,7 +473,7 @@ func newConfig() *Config {
 		DisableDestructive: opt("disable_destructive", false).reload().desc("Disable tools annotated destructiveHint=true"),
 		ValidationEnabled:  opt("validation_enabled", false).reload().desc("Enable pre-execution validation of tool calls"),
 		EnableTargetCompatibilityToolFilters: opt("enable_target_compatibility_tool_filters", true).reload().
-			desc("Filter tools based on cluster target compatibility"),
+			desc("Filter tools and prompts based on cluster target compatibility"),
 		Toolsets:      opt("toolsets", []string{"core", "config"}).reload().desc("MCP toolsets to enable"),
 		EnabledTools:  opt("enabled_tools", []string(nil)).reload().desc("Explicit allowlist of tools to enable from enabled toolsets"),
 		OptInTools:    opt("opt_in_tools", []string(nil)).reload().desc("Additional tools to enable from enabled toolsets, on top of the current selection; disabled_tools takes precedence"),

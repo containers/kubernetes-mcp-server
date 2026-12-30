@@ -10,6 +10,9 @@ type ServerPrompt struct {
 	Handler        PromptHandlerFunc
 	ClusterAware   *bool
 	ArgumentSchema map[string]config.PromptArgument
+	// TargetCompatibilityFilters report whether the prompt should be exposed for the
+	// connected targets. The prompt is hidden when any filter returns false.
+	TargetCompatibilityFilters []TargetCompatibilityFilter
 }
 
 // IsClusterAware indicates whether the prompt can accept a "cluster" or "context" parameter
