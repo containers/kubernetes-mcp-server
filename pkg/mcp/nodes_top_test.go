@@ -3,6 +3,8 @@ package mcp
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/containers/kubernetes-mcp-server/internal/test"
@@ -246,6 +248,139 @@ func (s *NodesTopSuite) TestNodesTopDenied() {
 			s.Regexpf(expectedMessage, msg,
 				"expected descriptive error '%s', got %v", expectedMessage, msg)
 		})
+	})
+}
+
+func (s *NodesTopSuite) TestNodesTopListsNodesInPages() {
+	s.WithMetricsServer()
+	var listLimits []int
+	var continueTokens []string
+	var singleNodeGets int
+	s.mockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasPrefix(req.URL.Path, "/api/v1/nodes/") {
+			singleNodeGets++
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if req.URL.Path == "/api/v1/nodes" {
+			limitStr := req.URL.Query().Get("limit")
+			limit, _ := strconv.Atoi(limitStr)
+			listLimits = append(listLimits, limit)
+			cont := req.URL.Query().Get("continue")
+			continueTokens = append(continueTokens, cont)
+			if cont == "" {
+				_, _ = w.Write([]byte(`{
+					"apiVersion": "v1",
+					"kind": "NodeList",
+					"metadata": {"continue": "page-2"},
+					"items": [
+						{
+							"metadata": {"name": "node-1"},
+							"status": {"allocatable": {"cpu": "4", "memory": "16Gi"}}
+						}
+					]
+				}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{
+				"apiVersion": "v1",
+				"kind": "NodeList",
+				"metadata": {},
+				"items": [
+					{
+						"metadata": {"name": "node-2"},
+						"status": {"allocatable": {"cpu": "4", "memory": "16Gi"}}
+					}
+				]
+			}`))
+			return
+		}
+		if req.URL.Path == "/apis/metrics.k8s.io/v1beta1/nodes" {
+			_, _ = w.Write([]byte(`{
+				"apiVersion": "metrics.k8s.io/v1beta1",
+				"kind": "NodeMetricsList",
+				"items": [
+					{
+						"metadata": {"name": "node-1"},
+						"timestamp": "2025-10-29T09:00:00Z",
+						"window": "30s",
+						"usage": {"cpu": "1000m", "memory": "4Gi"}
+					},
+					{
+						"metadata": {"name": "node-2"},
+						"timestamp": "2025-10-29T09:00:00Z",
+						"window": "30s",
+						"usage": {"cpu": "2000m", "memory": "8Gi"}
+					}
+				]
+			}`))
+			return
+		}
+	}))
+	s.InitMcpClient()
+
+	s.Run("follows continue tokens and computes percentages for all pages", func() {
+		toolResult, err := s.CallTool("nodes_top", map[string]interface{}{})
+		s.Require().NoError(err)
+		s.Require().NotNil(toolResult)
+		s.Require().False(toolResult.IsError, "call tool should succeed: %s", toolResult.Content[0].(*mcp.TextContent).Text)
+		s.Equal(0, singleNodeGets, "nodes_top must not fetch nodes one by one")
+		s.Equal([]string{"", "page-2"}, continueTokens, "nodes_top should follow continue tokens across pages")
+		s.Require().Len(listLimits, 2)
+		s.Greater(listLimits[0], 0, "nodes_top should pass a positive limit when listing nodes")
+		content := toolResult.Content[0].(*mcp.TextContent).Text
+		s.Contains(content, "25%", "expected CPU/memory percentage for node-1 from page 1")
+		s.Contains(content, "50%", "expected CPU/memory percentage for node-2 from page 2")
+	})
+}
+
+func (s *NodesTopSuite) TestNodesTopReducesPageSizeOnBackendCap() {
+	s.WithMetricsServer()
+	configtest.OverlayTOML(s.T(), &s.Cfg, `
+		max_backend_response_bytes = 1024
+	`)
+	node1 := `{"metadata":{"name":"node-1"},"status":{"allocatable":{"cpu":"4","memory":"16Gi"}}}`
+	node2 := `{"metadata":{"name":"node-2"},"status":{"allocatable":{"cpu":"4","memory":"16Gi"}}}`
+	padding := strings.Repeat("x", 600)
+	var requestedLimits []int
+	s.mockServer.Handle(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if req.URL.Path == "/api/v1/nodes" {
+			limit, _ := strconv.Atoi(req.URL.Query().Get("limit"))
+			requestedLimits = append(requestedLimits, limit)
+			cont := req.URL.Query().Get("continue")
+			if limit == 0 || limit > 1 {
+				// Return a response larger than MaxBackendResponseBytes when limit > 1
+				_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"NodeList","metadata":{"annotations":{"pad":"` + padding + padding + `"}},"items":[` + node1 + `,` + node2 + `]}`))
+				return
+			}
+			if cont == "" {
+				_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"NodeList","metadata":{"continue":"n2"},"items":[` + node1 + `]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"NodeList","items":[` + node2 + `]}`))
+			return
+		}
+		if req.URL.Path == "/apis/metrics.k8s.io/v1beta1/nodes" {
+			_, _ = w.Write([]byte(`{"apiVersion":"metrics.k8s.io/v1beta1","kind":"NodeMetricsList","items":[` +
+				`{"metadata":{"name":"node-1"},"usage":{"cpu":"1000m","memory":"4Gi"}},` +
+				`{"metadata":{"name":"node-2"},"usage":{"cpu":"2000m","memory":"8Gi"}}]}`))
+			return
+		}
+	}))
+	s.InitMcpClient()
+
+	s.Run("retries with smaller page size when node list exceeds max_backend_response_bytes", func() {
+		toolResult, err := s.CallTool("nodes_top", map[string]interface{}{})
+		s.Require().NoError(err)
+		s.Require().NotNil(toolResult)
+		s.Require().False(toolResult.IsError, "call tool should succeed after reducing page size: %s", toolResult.Content[0].(*mcp.TextContent).Text)
+		s.Greater(len(requestedLimits), 2, "expected retries with decreasing page sizes")
+		s.Equal(1, requestedLimits[len(requestedLimits)-1], "expected page size to shrink to 1")
+		content := toolResult.Content[0].(*mcp.TextContent).Text
+		s.Contains(content, "25%")
+		s.Contains(content, "50%")
 	})
 }
 

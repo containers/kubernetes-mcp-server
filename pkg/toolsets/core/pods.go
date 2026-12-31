@@ -159,10 +159,10 @@ func initPods(inspector api.ClusterInspector) []api.ServerTool {
 		), Handler: podsDelete},
 		{Tool: api.Tool{
 			Name:        "pods_top",
-			Description: "List the resource consumption (CPU and memory) as recorded by the Kubernetes Metrics Server for the specified Kubernetes Pods in the all namespaces, the provided namespace, or the current namespace." + ListPageSentence,
+			Description: "List the resource consumption (CPU and memory) as recorded by the Kubernetes Metrics Server for the specified Kubernetes Pods in the all namespaces, the provided namespace, or the current namespace",
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
-				Properties: PageProperties(map[string]*jsonschema.Schema{
+				Properties: map[string]*jsonschema.Schema{
 					"all_namespaces": {
 						Type:        "boolean",
 						Description: "If true, list the resource consumption for all Pods in all namespaces. If false, list the resource consumption for Pods in the provided namespace or the current namespace",
@@ -181,7 +181,7 @@ func initPods(inspector api.ClusterInspector) []api.ServerTool {
 						Description: "Kubernetes label selector (e.g. 'app=myapp,env=prod' or 'app in (myapp,yourapp)'), use this option when you want to filter the pods by label (Optional, only applicable when name is not provided)",
 						Pattern:     REGEX_LABELSELECTOR_VALID_CHARS,
 					},
-				}),
+				},
 			},
 			Annotations: api.ToolAnnotations{
 				Title:           "Pods: Top",
@@ -447,12 +447,12 @@ func podsTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 		Name:          p.OptionalString("name", ""),
 	}
 	podsTopOptions.LabelSelector = p.OptionalString("label_selector", "")
-	if err := ApplyListPage(p, &podsTopOptions.ListOptions); err != nil {
+	if err := p.Err(); err != nil {
 		return api.NewToolCallResult("", fmt.Errorf("failed to get pods top: %w", err)), nil
 	}
 	ret, err := kubernetes.NewCore(params).PodsTop(params, podsTopOptions)
 	if err != nil {
-		return api.NewToolCallResult("", fmt.Errorf("failed to get pods top: %w", ListErr(err))), nil
+		return api.NewToolCallResult("", fmt.Errorf("failed to get pods top: %w", err)), nil
 	}
 	buf := new(bytes.Buffer)
 	printer := metricsutil.NewTopCmdPrinter(buf, true)
@@ -475,8 +475,7 @@ func podsTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 			"Memory":    memory.String(),
 		})
 	}
-	text, structured := WithListPage(buf.String(), map[string]any{"columns": []string{"Namespace", "Name", "CPU", "Memory"}, "items": items}, ret)
-	return api.NewToolCallResultFull(text, structured, nil), nil
+	return api.NewToolCallResultFull(buf.String(), map[string]any{"columns": []string{"Namespace", "Name", "CPU", "Memory"}, "items": items}, nil), nil
 }
 
 func podsExec(params api.ToolHandlerParams) (*api.ToolCallResult, error) {

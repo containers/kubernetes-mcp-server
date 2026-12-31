@@ -9,6 +9,7 @@ import (
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/kubectl/pkg/metricsutil"
 	"k8s.io/utils/ptr"
 
@@ -99,10 +100,10 @@ func initNodes(inspector api.ClusterInspector) []api.ServerTool {
 		), Handler: nodesStatsSummary},
 		{Tool: api.Tool{
 			Name:        "nodes_top",
-			Description: "List the resource consumption (CPU and memory) as recorded by the Kubernetes Metrics Server for the specified Kubernetes Nodes or all nodes in the cluster." + ListPageSentence,
+			Description: "List the resource consumption (CPU and memory) as recorded by the Kubernetes Metrics Server for the specified Kubernetes Nodes or all nodes in the cluster",
 			InputSchema: &jsonschema.Schema{
 				Type: "object",
-				Properties: PageProperties(map[string]*jsonschema.Schema{
+				Properties: map[string]*jsonschema.Schema{
 					"name": {
 						Type:        "string",
 						Description: "Name of the Node to get the resource consumption from (Optional, all Nodes if not provided)",
@@ -112,7 +113,7 @@ func initNodes(inspector api.ClusterInspector) []api.ServerTool {
 						Description: "Kubernetes label selector (e.g. 'node-role.kubernetes.io/worker=') to filter nodes by label (Optional, only applicable when name is not provided)",
 						Pattern:     REGEX_LABELSELECTOR_VALID_CHARS,
 					},
-				}),
+				},
 			},
 			Annotations: api.ToolAnnotations{
 				Title:           "Nodes: Top",
@@ -130,8 +131,7 @@ func initNodes(inspector api.ClusterInspector) []api.ServerTool {
 				}},
 			},
 			api.RBACRequirement{
-				// get covers the per-node allocatable lookup used when paging.
-				Verbs:  []string{"get", "list"},
+				Verbs:  []string{"list"},
 				Target: api.RBACTarget{Resource: &api.RBACResourceTarget{Resource: "nodes"}},
 			},
 		), Handler: nodesTop,
@@ -182,6 +182,8 @@ func nodesStatsSummary(params api.ToolHandlerParams) (*api.ToolCallResult, error
 	return api.NewToolCallResult(ret, nil), nil
 }
 
+const nodesTopListPageSize = 50
+
 func nodesTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	nodesTopOptions := api.NodesTopOptions{}
 	if v, ok := params.GetArguments()["name"].(string); ok {
@@ -190,37 +192,15 @@ func nodesTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	if v, ok := params.GetArguments()["label_selector"].(string); ok {
 		nodesTopOptions.LabelSelector = v
 	}
-	if err := ApplyListPage(api.WrapParams(params), &nodesTopOptions.ListOptions); err != nil {
-		return api.NewToolCallResult("", fmt.Errorf("failed to get nodes top: %w", err)), nil
-	}
 
 	nodeMetrics, err := kubernetes.NewCore(params).NodesTop(params, nodesTopOptions)
 	if err != nil {
-		return api.NewToolCallResult("", fmt.Errorf("failed to get nodes top: %w", ListErr(err))), nil
+		return api.NewToolCallResult("", fmt.Errorf("failed to get nodes top: %w", err)), nil
 	}
 
-	availableResources := make(map[string]v1.ResourceList)
-	paging := nodesTopOptions.Limit > 0 || nodesTopOptions.Continue != ""
-	if paging {
-		// Allocatable data is per node on this page. Listing every node can
-		// exceed the backend cap on its own.
-		for _, node := range nodeMetrics.Items {
-			n, getErr := params.CoreV1().Nodes().Get(params, node.Name, metav1.GetOptions{})
-			if getErr != nil {
-				return api.NewToolCallResult("", fmt.Errorf("failed to get node %s: %w", node.Name, getErr)), nil
-			}
-			addNodeAllocatable(availableResources, *n)
-		}
-	} else {
-		nodeList, nodesErr := params.CoreV1().Nodes().List(params, metav1.ListOptions{
-			LabelSelector: nodesTopOptions.LabelSelector,
-		})
-		if nodesErr != nil {
-			return api.NewToolCallResult("", fmt.Errorf("failed to list nodes: %w", ListErr(nodesErr))), nil
-		}
-		for _, n := range nodeList.Items {
-			addNodeAllocatable(availableResources, n)
-		}
+	availableResources, err := listNodeAllocatable(params, nodesTopOptions)
+	if err != nil {
+		return api.NewToolCallResult("", fmt.Errorf("failed to list nodes: %w", err)), nil
 	}
 
 	buf := new(bytes.Buffer)
@@ -238,8 +218,37 @@ func nodesTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 			"Memory": node.Usage.Memory().String(),
 		})
 	}
-	text, structured := WithListPage(buf.String(), map[string]any{"columns": []string{"Name", "CPU", "Memory"}, "items": items}, nodeMetrics)
-	return api.NewToolCallResultFull(text, structured, nil), nil
+	return api.NewToolCallResultFull(buf.String(), map[string]any{"columns": []string{"Name", "CPU", "Memory"}, "items": items}, nil), nil
+}
+
+func listNodeAllocatable(params api.ToolHandlerParams, opts api.NodesTopOptions) (map[string]v1.ResourceList, error) {
+	available := make(map[string]v1.ResourceList)
+	listOpts := metav1.ListOptions{
+		Limit: nodesTopListPageSize,
+	}
+	if opts.Name != "" {
+		listOpts.FieldSelector = fields.OneTermEqualSelector("metadata.name", opts.Name).String()
+	} else {
+		listOpts.LabelSelector = opts.LabelSelector
+	}
+	for {
+		nodeList, err := params.CoreV1().Nodes().List(params, listOpts)
+		if err != nil {
+			if kubernetes.IsResponseTooLarge(err) && listOpts.Limit > 1 {
+				listOpts.Limit /= 2
+				continue
+			}
+			return nil, err
+		}
+		for _, n := range nodeList.Items {
+			addNodeAllocatable(available, n)
+		}
+		if nodeList.Continue == "" {
+			break
+		}
+		listOpts.Continue = nodeList.Continue
+	}
+	return available, nil
 }
 
 func addNodeAllocatable(available map[string]v1.ResourceList, n v1.Node) {
