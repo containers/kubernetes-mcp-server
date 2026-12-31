@@ -692,6 +692,36 @@ func (s *ValidateSuite) TestConfirmationFallback() {
 	}
 }
 
+func (s *ValidateSuite) TestLogTimestampFormat() {
+	cases := []struct {
+		name    string
+		value   string
+		wantErr string
+	}{
+		{"empty format is accepted", "", ""},
+		{"klog format is accepted", config.LogTimestampFormatKlog, ""},
+		{"iso8601 format is accepted", config.LogTimestampFormatISO8601, ""},
+		{"rfc3339nano format is accepted", config.LogTimestampFormatRFC3339Nano, ""},
+		{"datetime format is accepted", config.LogTimestampFormatDateTime, ""},
+		{"invalid format is rejected", "unix", "invalid log_timestamp_format"},
+		{"uppercase format is rejected", "ISO8601", "invalid log_timestamp_format"},
+	}
+	for _, tc := range cases {
+		s.Run(tc.name, func() {
+			cfg := s.validConfig()
+			cfg.LogTimestampFormat.SetForTest(tc.value)
+			err := cfg.Validate(s.T().Context())
+			if tc.wantErr == "" {
+				s.NoError(err)
+				return
+			}
+			s.Require().Error(err)
+			s.Contains(err.Error(), tc.wantErr)
+			s.Contains(err.Error(), tc.value)
+		})
+	}
+}
+
 func (s *ValidateSuite) TestConfirmationRules() {
 	s.Run("empty rules are accepted", func() {
 		cfg := s.validConfig()

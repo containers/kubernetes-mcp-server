@@ -97,6 +97,16 @@ func validateListOutput(v string) error {
 	return nil
 }
 
+func validateLogTimestampFormat(v string) error {
+	switch v {
+	case "", LogTimestampFormatKlog, LogTimestampFormatISO8601, LogTimestampFormatRFC3339Nano, LogTimestampFormatDateTime:
+		return nil
+	default:
+		return fmt.Errorf("invalid log_timestamp_format %q: must be one of %q, %q, %q, %q",
+			v, LogTimestampFormatKlog, LogTimestampFormatISO8601, LogTimestampFormatRFC3339Nano, LogTimestampFormatDateTime)
+	}
+}
+
 func validateMetricsPortNumber(v string) error {
 	if v == "" {
 		return nil

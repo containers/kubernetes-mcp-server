@@ -64,6 +64,9 @@ func (s *ConfigSuite) TestBaseDefaultValues() {
 	s.Run("LogLevel is 0", func() {
 		s.Equal(0, base.LogLevel.Get())
 	})
+	s.Run("LogTimestampFormat is klog", func() {
+		s.Equal(LogTimestampFormatKlog, base.LogTimestampFormat.Get())
+	})
 	s.Run("MaxBackendResponseBytes is 4MiB", func() {
 		s.Equal(int64(4<<20), base.MaxBackendResponseBytes.Get())
 	})
@@ -113,6 +116,8 @@ func (s *ConfigSuite) TestDocumentedOptions() {
 	s.False(paths["apps_enabled"].Reloadable)
 	s.False(paths["disable_localhost_protection"].Reloadable)
 	s.True(paths["log_level"].Reloadable)
+	s.Contains(paths, "log_timestamp_format")
+	s.True(paths["log_timestamp_format"].Reloadable)
 	s.Contains(paths, "max_backend_response_bytes")
 	s.True(paths["max_backend_response_bytes"].Reloadable)
 	s.Contains(paths, "max_in_flight")
