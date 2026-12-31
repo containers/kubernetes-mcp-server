@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -847,6 +848,172 @@ func (s *SinkSuite) TestCloseShutdownsOtelProvider() {
 
 	s.Require().NoError(sink.Close())
 	s.True(shutdownCalled.Load(), "Close must call Shutdown on the OTel LogProvider")
+}
+
+func (s *SinkSuite) TestLogTimestampFormat() {
+	s.Run("default klog format preserves klog header", func() {
+		s.errOut.Reset()
+		s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			return c
+		}())
+		klog.V(1).Info("klog-default-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^I\d{4} \d{2}:\d{2}:\d{2}\.\d{6}\s+\d+ sink_test\.go:\d+\] "klog-default-msg"\n$`), s.errOut.String())
+	})
+
+	s.Run("iso8601 format emits RFC3339 timestamp with severity and caller", func() {
+		s.errOut.Reset()
+		s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatISO8601)
+			return c
+		}())
+		klog.V(1).Info("iso-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2}) INFO sink_test\.go:\d+\] "iso-msg"\n$`), s.errOut.String())
+	})
+
+	s.Run("rfc3339nano format emits microsecond RFC3339 timestamp", func() {
+		s.errOut.Reset()
+		s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatRFC3339Nano)
+			return c
+		}())
+		klog.V(1).Info("nano-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}(Z|[+-]\d{2}:\d{2}) INFO sink_test\.go:\d+\] "nano-msg"\n$`), s.errOut.String())
+	})
+
+	s.Run("datetime format emits YYYY-MM-DD HH:MM:SS timestamp with severity and caller", func() {
+		s.errOut.Reset()
+		s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatDateTime)
+			return c
+		}())
+		klog.V(1).Info("datetime-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO sink_test\.go:\d+\] "datetime-msg"\n$`), s.errOut.String())
+	})
+
+	s.Run("error logs map E severity to ERROR", func() {
+		s.errOut.Reset()
+		s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatDateTime)
+			return c
+		}())
+		klog.ErrorS(errSentinel, "boom-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ERROR sink_test\.go:\d+\] "boom-msg"`), s.errOut.String())
+	})
+
+	s.Run("non-klog direct writes pass through unchanged and return len(p)", func() {
+		s.errOut.Reset()
+		sink := s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatISO8601)
+			return c
+		}())
+		raw := []byte("plain non-klog line\n")
+		n, err := sink.Write(raw)
+		s.Require().NoError(err)
+		s.Equal(len(raw), n)
+		s.Equal("plain non-klog line\n", s.errOut.String())
+	})
+
+	s.Run("SDKLogger inherits configured timestamp format", func() {
+		s.errOut.Reset()
+		sink := s.newSink(func() *config.Config {
+			c := config.New()
+			c.LogLevel.SetForTest(1)
+			c.LogFile.SetForTest(logging.StderrSentinel)
+			c.LogTimestampFormat.SetForTest(config.LogTimestampFormatISO8601)
+			return c
+		}())
+		sink.SDKLogger().Info("sdk-iso-msg")
+		klog.Flush()
+		s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2}) INFO .+\] "sdk-iso-msg"\n$`), s.errOut.String())
+	})
+
+	s.Run("all klog severities map cleanly and Write returns len(p) without mutating input", func() {
+		cases := []struct {
+			input    string
+			severity string
+		}{
+			{`I1221 10:07:09.854516       1 server.go:53] "session initialized"` + "\n", "INFO"},
+			{`W1221 10:07:09.854516       1 server.go:53] "warn msg"` + "\n", "WARN"},
+			{`E1221 10:07:09.854516       1 server.go:53] "err msg"` + "\n", "ERROR"},
+			{`F1221 10:07:09.854516       1 server.go:53] "fatal msg"` + "\n", "FATAL"},
+		}
+		for _, tc := range cases {
+			s.errOut.Reset()
+			sink := s.newSink(func() *config.Config {
+				c := config.New()
+				c.LogFile.SetForTest(logging.StderrSentinel)
+				c.LogTimestampFormat.SetForTest(config.LogTimestampFormatDateTime)
+				return c
+			}())
+			raw := []byte(tc.input)
+			orig := string(raw)
+			n, err := sink.Write(raw)
+			s.Require().NoError(err)
+			s.Equal(len(raw), n)
+			s.Equal(orig, string(raw), "Write must not mutate the caller's slice")
+			s.Regexp(regexp.MustCompile(`^\d{4}-12-21 10:07:09 `+tc.severity+` server\.go:53\] `), s.errOut.String())
+		}
+	})
+}
+
+func (s *SinkSuite) TestReloadSwitchesLogTimestampFormat() {
+	sink := s.newSink(func() *config.Config {
+		c := config.New()
+		c.LogLevel.SetForTest(1)
+		c.LogFile.SetForTest(logging.StderrSentinel)
+		c.LogTimestampFormat.SetForTest(config.LogTimestampFormatKlog)
+		return c
+	}())
+
+	klog.V(1).Info("before-reload")
+	klog.Flush()
+	s.Regexp(regexp.MustCompile(`^I\d{4} .+"before-reload"\n$`), s.errOut.String())
+
+	s.errOut.Reset()
+	s.Require().NoError(sink.Reload(func() *config.Config {
+		c := config.New()
+		c.LogLevel.SetForTest(1)
+		c.LogFile.SetForTest(logging.StderrSentinel)
+		c.LogTimestampFormat.SetForTest(config.LogTimestampFormatDateTime)
+		return c
+	}()))
+	klog.V(1).Info("after-datetime-reload")
+	klog.Flush()
+	s.Regexp(regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} INFO sink_test\.go:\d+\] "after-datetime-reload"\n$`), s.errOut.String())
+
+	s.errOut.Reset()
+	s.Require().NoError(sink.Reload(func() *config.Config {
+		c := config.New()
+		c.LogLevel.SetForTest(1)
+		c.LogFile.SetForTest(logging.StderrSentinel)
+		c.LogTimestampFormat.SetForTest(config.LogTimestampFormatKlog)
+		return c
+	}()))
+	klog.V(1).Info("after-klog-reload")
+	klog.Flush()
+	s.Regexp(regexp.MustCompile(`^I\d{4} .+"after-klog-reload"\n$`), s.errOut.String())
 }
 
 // --- OTel test helpers ---------------------------------------------------

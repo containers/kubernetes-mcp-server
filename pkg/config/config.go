@@ -239,6 +239,9 @@ type Config struct {
 	LogLevel Option[int]
 	// LogFile is a path to a server log file. Required for logging in stdio mode.
 	LogFile Option[string]
+	// LogTimestampFormat controls the timestamp format in server logs
+	// ("klog", "iso8601", "rfc3339nano", or "datetime"). Defaults to "klog".
+	LogTimestampFormat Option[string]
 	// Port starts HTTP mode (Streamable HTTP at /mcp) when set. Empty is stdio.
 	Port Option[string]
 	// BindAddress is the address to bind the HTTP server to.
@@ -433,11 +436,12 @@ func New() *Config {
 // (New / BaseDefault) after optional defaultOverrides.
 func newConfig() *Config {
 	return &Config{
-		LogLevel:    opt("log_level", 0).reload().desc("Log verbosity (0-9)"),
-		LogFile:     opt("log_file", "").reload().desc("Server log file path"),
-		Port:        opt("port", "").desc("HTTP listen port (empty is stdio)"),
-		BindAddress: opt("bind_address", "0.0.0.0").desc("Address to bind the HTTP server"),
-		MetricsPort: opt("metrics_port", "").validate(validateMetricsPortNumber).desc("Separate metrics server port"),
+		LogLevel:           opt("log_level", 0).reload().desc("Log verbosity (0-9)"),
+		LogFile:            opt("log_file", "").reload().desc("Server log file path"),
+		LogTimestampFormat: opt("log_timestamp_format", LogTimestampFormatKlog).reload().validate(validateLogTimestampFormat).desc("Server log timestamp format (klog, iso8601, rfc3339nano, datetime)"),
+		Port:               opt("port", "").desc("HTTP listen port (empty is stdio)"),
+		BindAddress:        opt("bind_address", "0.0.0.0").desc("Address to bind the HTTP server"),
+		MetricsPort:        opt("metrics_port", "").validate(validateMetricsPortNumber).desc("Separate metrics server port"),
 		MetricsBindAddress: opt("metrics_bind_address", "").
 			desc("Address to bind the separate metrics server (empty uses bind_address)"),
 		ListOutput: opt("list_output", "table").reload().validate(validateListOutput).desc("Output format for resource list operations"),

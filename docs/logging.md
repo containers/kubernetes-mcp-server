@@ -21,6 +21,7 @@ kubernetes-mcp-server --config /path/to/config.toml
 |---|---|
 | `log_file` | Path to the log file. Created if it does not exist; opened in append mode (`O_APPEND`). Use the special value `stderr` to route logs to stderr without opening a file. |
 | `log_level` | Verbosity level 0-9 (default `0`). Higher values produce more output. See the verbosity reference below for details. |
+| `log_timestamp_format` | Timestamp format for server logs (default `klog`). Valid values: `klog`, `iso8601` (RFC 3339), `rfc3339nano` (RFC 3339 with microseconds), and `datetime` (`YYYY-MM-DD HH:MM:SS`). |
 
 **Note for stdio mode:** server-side diagnostic logs are silenced by default under the STDIO transport because stdout is the MCP protocol channel. Set `log_file` to a path on disk, or to the special value `stderr` (the [MCP spec](https://modelcontextprotocol.io/specification/draft/basic/transports#stdio) permits stderr in stdio mode), to recover them.
 

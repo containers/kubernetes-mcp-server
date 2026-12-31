@@ -812,6 +812,27 @@ func (s *CmdSuite) TestLogFile() {
 
 		s.Contains(errOut.String(), "Starting kubernetes-mcp-server", "logs should go to ErrOut")
 	})
+
+	s.Run("log_timestamp_format from TOML formats server logs", func() {
+		logPath := filepath.Join(s.T().TempDir(), "iso.log")
+		ioStreams, _ := testStream()
+		rootCmd := NewMCPServer(ioStreams)
+		rootCmd.SetArgs([]string{"--version", "--config", writeTOML(s.T(), fmt.Sprintf("log_level = 1\nlog_file = %q\nlog_timestamp_format = \"iso8601\"\n", logPath))})
+		s.Require().NoError(rootCmd.Execute())
+
+		logContent, err := os.ReadFile(logPath)
+		s.Require().NoError(err)
+		s.Regexp(`(?m)^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2}) INFO .+Starting kubernetes-mcp-server`, string(logContent))
+	})
+
+	s.Run("invalid log_timestamp_format fails validation", func() {
+		ioStreams, _ := testStream()
+		rootCmd := NewMCPServer(ioStreams)
+		rootCmd.SetArgs([]string{"--version", "--config", writeTOML(s.T(), "log_timestamp_format = \"invalid\"\n")})
+		err := rootCmd.Execute()
+		s.Require().Error(err)
+		s.Contains(err.Error(), "invalid log_timestamp_format")
+	})
 }
 
 func TestTLSValidation(t *testing.T) {

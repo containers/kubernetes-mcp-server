@@ -21,6 +21,21 @@ const (
 	ClusterAuthKubeconfig = "kubeconfig"
 )
 
+// LogTimestampFormat constants define how server log timestamps are formatted.
+const (
+	// LogTimestampFormatKlog uses the default klog header format (e.g. "I1221 10:07:09.854516       1 server.go:53]").
+	LogTimestampFormatKlog = "klog"
+
+	// LogTimestampFormatISO8601 uses ISO 8601 / RFC 3339 timestamps (e.g. "2026-12-21T10:07:09Z INFO server.go:53]").
+	LogTimestampFormatISO8601 = "iso8601"
+
+	// LogTimestampFormatRFC3339Nano uses ISO 8601 / RFC 3339 timestamps with microsecond precision (e.g. "2026-12-21T10:07:09.854516Z INFO server.go:53]").
+	LogTimestampFormatRFC3339Nano = "rfc3339nano"
+
+	// LogTimestampFormatDateTime uses space-separated YYYY-MM-DD HH:MM:SS timestamps (e.g. "2026-12-21 10:07:09 INFO server.go:53]").
+	LogTimestampFormatDateTime = "datetime"
+)
+
 // ExtendedConfig is the interface that all configuration extensions must implement.
 // Each extended config manager registers a factory function to parse its config from TOML primitives.
 type ExtendedConfig interface {

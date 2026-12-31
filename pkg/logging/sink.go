@@ -69,6 +69,11 @@ type Sink struct {
 	// (never mutated in place) by reload and Close under the exclusive lock.
 	writer io.Writer
 
+	// timestampFormat controls how klog headers are formatted on Write,
+	// guarded by mu so SIGHUP reloads can switch formats without re-wiring
+	// klog's global logger.
+	timestampFormat string
+
 	// file is the currently-open log file (nil when the destination is
 	// httpOut, errOut, or io.Discard), guarded by mu. Owned by the Sink —
 	// close happens on reload (when replaced) and Close.
@@ -145,9 +150,10 @@ func WithOtelLogSink(sink logr.LogSink, provider LogProvider) Option {
 // On error, the caller does not need to Close — no file is opened.
 func New(cfg *config.Config, httpOut, errOut io.Writer, opts ...Option) (*Sink, error) {
 	s := &Sink{
-		httpOut:  httpOut,
-		errOut:   errOut,
-		httpMode: cfg.Port.Get() != "",
+		httpOut:         httpOut,
+		errOut:          errOut,
+		httpMode:        cfg.Port.Get() != "",
+		timestampFormat: cfg.LogTimestampFormat.Get(),
 	}
 
 	if err := s.applyDestination(cfg); err != nil {
@@ -196,7 +202,15 @@ func (s *Sink) Write(p []byte) (int, error) {
 	if s.writer == nil {
 		return io.Discard.Write(p)
 	}
-	return s.writer.Write(p)
+	out := formatLogLine(p, s.timestampFormat, time.Now())
+	n, err := s.writer.Write(out)
+	if err != nil {
+		if n > len(p) {
+			n = len(p)
+		}
+		return n, err
+	}
+	return len(p), nil
 }
 
 // SDKLogger is the slog.Logger to hand to the MCP SDK's ServerOptions. It
@@ -226,6 +240,9 @@ func (s *Sink) Reload(cfg *config.Config) error {
 	if err := s.applyDestination(cfg); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	s.timestampFormat = cfg.LogTimestampFormat.Get()
+	s.mu.Unlock()
 	if cfg.LogLevel.Get() >= 0 {
 		// klog protects this with its own mutex; safe under concurrent V() reads.
 		if err := s.klogFlags.Set("v", strconv.Itoa(cfg.LogLevel.Get())); err != nil {
