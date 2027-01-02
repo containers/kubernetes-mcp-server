@@ -327,8 +327,7 @@ func (s *NodesTopSuite) TestNodesTopListsNodesInPages() {
 		s.Require().False(toolResult.IsError, "call tool should succeed: %s", toolResult.Content[0].(*mcp.TextContent).Text)
 		s.Equal(0, singleNodeGets, "nodes_top must not fetch nodes one by one")
 		s.Equal([]string{"", "page-2"}, continueTokens, "nodes_top should follow continue tokens across pages")
-		s.Require().Len(listLimits, 2)
-		s.Greater(listLimits[0], 0, "nodes_top should pass a positive limit when listing nodes")
+		s.Equal([]int{500, 500}, listLimits, "nodes_top should list nodes in pages of 500")
 		content := toolResult.Content[0].(*mcp.TextContent).Text
 		s.Contains(content, "25%", "expected CPU/memory percentage for node-1 from page 1")
 		s.Contains(content, "50%", "expected CPU/memory percentage for node-2 from page 2")
@@ -376,8 +375,8 @@ func (s *NodesTopSuite) TestNodesTopReducesPageSizeOnBackendCap() {
 		s.Require().NoError(err)
 		s.Require().NotNil(toolResult)
 		s.Require().False(toolResult.IsError, "call tool should succeed after reducing page size: %s", toolResult.Content[0].(*mcp.TextContent).Text)
-		s.Greater(len(requestedLimits), 2, "expected retries with decreasing page sizes")
-		s.Equal(1, requestedLimits[len(requestedLimits)-1], "expected page size to shrink to 1")
+		s.Equal([]int{500, 250, 125, 62, 31, 15, 7, 3, 1, 1}, requestedLimits,
+			"expected the page size to be halved from 500 until a page fits, then kept for the next page")
 		content := toolResult.Content[0].(*mcp.TextContent).Text
 		s.Contains(content, "25%")
 		s.Contains(content, "50%")

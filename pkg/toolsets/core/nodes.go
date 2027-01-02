@@ -182,7 +182,11 @@ func nodesStatsSummary(params api.ToolHandlerParams) (*api.ToolCallResult, error
 	return api.NewToolCallResult(ret, nil), nil
 }
 
-const nodesTopListPageSize = 50
+// nodesTopListPageSize is the first page size used to list nodes for nodes_top.
+// client-go's default rate limiter allows 5 requests per second after a burst of
+// 10, so small pages make large clusters slow (2,000 nodes at 50 per page take
+// about 6 s). The size is halved when a page exceeds max_backend_response_bytes.
+const nodesTopListPageSize = 500
 
 func nodesTop(params api.ToolHandlerParams) (*api.ToolCallResult, error) {
 	nodesTopOptions := api.NodesTopOptions{}
