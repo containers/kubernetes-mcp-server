@@ -75,7 +75,7 @@ func (s *MetricsToolsSuite) TestNodesTopRegistration() {
 		s.True(tool.TargetCompatibilityFilters[0](s.T().Context()), "Filter should return true when metrics GVK is available")
 	})
 
-	s.Run("nodes_top declares get and list on core nodes", func() {
+	s.Run("nodes_top declares list on core nodes", func() {
 		tool := s.findTool(initNodes(&fakeInspector{available: true}), "nodes_top")
 		s.Require().NotNil(tool)
 		s.Require().NotNil(tool.RBAC)
@@ -86,7 +86,15 @@ func (s *MetricsToolsSuite) TestNodesTopRegistration() {
 				verbs = req.Verbs
 			}
 		}
-		s.ElementsMatch([]string{"get", "list"}, verbs)
+		s.ElementsMatch([]string{"list"}, verbs)
+	})
+
+	s.Run("nodes_top does not expose limit or continue", func() {
+		tool := s.findTool(initNodes(&fakeInspector{available: true}), "nodes_top")
+		s.Require().NotNil(tool)
+		s.NotContains(tool.Tool.InputSchema.Properties, "limit")
+		s.NotContains(tool.Tool.InputSchema.Properties, "continue")
+		s.NotContains(tool.Tool.Description, ListPageSentence)
 	})
 
 	s.Run("nodes_top filter returns false without metrics GVK", func() {
@@ -127,6 +135,14 @@ func (s *MetricsToolsSuite) TestPodsTopRegistration() {
 		s.Require().NotNil(tool, "expected pods_top tool")
 		s.Require().Len(tool.TargetCompatibilityFilters, 1)
 		s.False(tool.TargetCompatibilityFilters[0](s.T().Context()), "Filter should return false when metrics GVK is unavailable")
+	})
+
+	s.Run("pods_top does not expose limit or continue", func() {
+		tool := s.findTool(initPods(&fakeInspector{available: true}), "pods_top")
+		s.Require().NotNil(tool)
+		s.NotContains(tool.Tool.InputSchema.Properties, "limit")
+		s.NotContains(tool.Tool.InputSchema.Properties, "continue")
+		s.NotContains(tool.Tool.Description, ListPageSentence)
 	})
 }
 
